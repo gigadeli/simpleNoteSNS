@@ -1,0 +1,19 @@
+{
+  "name": "simple-note-sns",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "dev": "pnpm build && pnpm --filter @app/api dev",
+    "dev:web": "pnpm --filter @app/api build:types && pnpm --filter @app/web dev",
+    "dev:api": "pnpm --filter @app/api dev",
+    "build": "pnpm --filter @app/api build:types && pnpm --filter @app/web build",
+    "typecheck": "pnpm --filter @app/api build:types && pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "check": "biome check .",
+    "format": "biome check --write ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "typescript": "6.0.3"
+  }
+}

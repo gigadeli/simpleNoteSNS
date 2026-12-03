@@ -1,0 +1,12 @@
+# モノレポに含めるパッケージの場所
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# pnpm 10 以降、依存パッケージのインストールスクリプト(postinstall 等)は既定で実行されない。
+# ネイティブバイナリを落としてくる必要があるものだけ明示的に許可する。
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+  - sharp
+  - "@biomejs/biome"

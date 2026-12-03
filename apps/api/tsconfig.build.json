@@ -1,0 +1,14 @@
+{
+  // フロントに渡す「型だけ」を dist/ に書き出すための設定(JS は出力しない)。
+  // フロントは .d.ts を読むので、Workers 専用の型(Env など)が DOM の型とぶつからない。
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src", "worker-configuration.d.ts"],
+  "exclude": ["src/**/*.test.ts"]
+}

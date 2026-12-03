@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Workers の型(Env や D1Database など)は `wrangler types` が生成するファイルから読む
+    "types": ["./worker-configuration.d.ts"]
+  },
+  "include": ["src", "worker-configuration.d.ts", "drizzle.config.ts"]
+}
