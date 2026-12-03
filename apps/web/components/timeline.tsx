@@ -37,7 +37,7 @@ export function Timeline() {
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
-  if (status === "pending") return <p className="p-6 text-center text-neutral-500">読み込み中…</p>;
+  if (status === "pending") return <p className="p-6 text-center text-neutral-600">読み込み中…</p>;
   // 続きのページの読み込みに失敗したときも status は "error" になる。
   // そのときは読み込み済みの投稿を残したいので、全体のエラーは「まだ何も表示していない」ときだけ出す
   if (!data) {
@@ -53,7 +53,7 @@ export function Timeline() {
 
   const posts = data.pages.flatMap((p) => p.items);
   if (posts.length === 0) {
-    return <p className="p-6 text-center text-neutral-500">まだ投稿がありません</p>;
+    return <p className="p-6 text-center text-neutral-600">まだ投稿がありません</p>;
   }
 
   return (
@@ -68,7 +68,7 @@ export function Timeline() {
           <RetryButton onClick={() => fetchNextPage()} busy={isFetchingNextPage} />
         </div>
       ) : (
-        <p className="p-4 text-center text-xs text-neutral-500">
+        <p className="p-4 text-center text-xs text-neutral-600">
           {isFetchingNextPage ? "読み込み中…" : hasNextPage ? "" : "これ以上の投稿はありません"}
         </p>
       )}
@@ -82,7 +82,7 @@ function RetryButton({ onClick, busy }: { onClick: () => void; busy: boolean }) 
       type="button"
       onClick={onClick}
       disabled={busy}
-      className="mt-3 rounded-full border border-neutral-300 bg-white px-4 py-1.5 text-sm font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-40"
+      className="mt-3 rounded border border-neutral-950 bg-white px-4 py-1.5 text-sm font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-40"
     >
       {busy ? "読み込み中…" : "もう一度読み込む"}
     </button>

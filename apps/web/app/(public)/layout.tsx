@@ -13,8 +13,11 @@ import { SessionProvider } from "@/components/session-provider";
 export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <SessionProvider>
-      <Header />
-      {children}
+      {/* 一般用ページは白い地(管理画面は app/layout.tsx の薄いグレーのまま) */}
+      <div className="min-h-dvh bg-white text-neutral-950">
+        <Header />
+        {children}
+      </div>
     </SessionProvider>
   );
 }

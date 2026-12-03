@@ -8,11 +8,12 @@ import { Timeline } from "@/components/timeline";
 
 export default function HomePage() {
   return (
-    <main className="mx-auto max-w-xl pb-24">
+    // 広い画面では、左右の細い線で本文の列の範囲を示す(カードや影の代わり)
+    <main className="mx-auto min-h-[calc(100dvh-3.5rem)] max-w-xl pb-24 md:border-x md:border-neutral-200">
       <h1 className="sr-only">タイムライン</h1>
       <Link
         href="/post"
-        className="block border-b border-neutral-200 bg-white px-4 py-4 text-neutral-500 hover:bg-neutral-50"
+        className="block border-b border-neutral-200 px-4 py-4 text-neutral-600 hover:bg-neutral-50"
       >
         いまなにしてる？
       </Link>
@@ -22,7 +23,8 @@ export default function HomePage() {
       <Link
         href="/post"
         aria-label="投稿する"
-        className="fixed right-6 bottom-6 flex h-14 w-14 items-center justify-center rounded-full bg-sky-700 text-3xl text-white shadow-lg hover:bg-sky-800"
+        // 影は使わず、白い縁取り(ring)で下の投稿と分ける
+        className="fixed right-6 bottom-6 flex h-14 w-14 items-center justify-center rounded bg-sky-700 text-3xl text-white ring-4 ring-white hover:bg-sky-800"
       >
         ＋
       </Link>

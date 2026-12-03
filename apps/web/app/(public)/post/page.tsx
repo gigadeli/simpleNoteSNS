@@ -84,7 +84,7 @@ export default function PostPage() {
           submit();
         }}
         // 入力欄そのものは枠を持たないので、フォーカス中はフォーム全体の枠で示す
-        className="rounded-lg border border-neutral-200 bg-white p-4 focus-within:border-sky-700 focus-within:ring-2 focus-within:ring-sky-700/20"
+        className="rounded border border-neutral-300 p-4 focus-within:border-sky-700 focus-within:ring-2 focus-within:ring-sky-700/20"
       >
         <h1 className="sr-only">投稿する</h1>
         <textarea
@@ -99,7 +99,7 @@ export default function PostPage() {
           // biome-ignore lint/a11y/noAutofocus: 投稿画面を開いたらすぐ入力できるようにする
           autoFocus
           // unslop-anything-ignore focus-removed -- フォーカスはフォームの focus-within で示している
-          className="w-full resize-none text-base outline-none"
+          className="w-full resize-none text-base leading-relaxed outline-none"
         />
 
         {images.length > 0 && (
@@ -110,13 +110,13 @@ export default function PostPage() {
                 <img
                   src={img.previewUrl}
                   alt={`添付画像 ${i + 1}`}
-                  className="aspect-square w-full rounded-md object-cover"
+                  className="aspect-square w-full rounded object-cover"
                 />
                 <button
                   type="button"
                   onClick={() => removeImage(i)}
                   aria-label={`画像 ${i + 1} を削除`}
-                  className="absolute top-1 right-1 h-7 w-7 rounded-full bg-black/60 text-white hover:bg-black/80"
+                  className="absolute top-1 right-1 h-7 w-7 rounded bg-black/70 text-white hover:bg-black/80"
                 >
                   ×
                 </button>
@@ -125,16 +125,16 @@ export default function PostPage() {
           </div>
         )}
 
-        <div className="mt-2 flex items-center justify-between border-t border-neutral-100 pt-3">
+        <div className="mt-2 flex items-center justify-between border-t border-neutral-200 pt-3">
           <div className="flex items-center gap-3">
-            <Link href="/" className="text-sm text-neutral-500 hover:underline">
+            <Link href="/" className="text-sm text-neutral-600 hover:underline">
               キャンセル
             </Link>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={images.length >= MAX_IMAGES_PER_POST || processing}
-              className="rounded-full border border-neutral-300 px-3 py-1 text-sm disabled:opacity-40"
+              className="rounded border border-neutral-950 px-3 py-1 text-sm hover:bg-neutral-100 disabled:opacity-40"
             >
               {processing ? "画像を処理中…" : `画像 (${images.length}/${MAX_IMAGES_PER_POST})`}
             </button>
@@ -149,23 +149,24 @@ export default function PostPage() {
           </div>
           <div className="flex items-center gap-3">
             <span
-              className={`text-sm tabular-nums ${remaining < 0 ? "font-bold text-red-600" : remaining <= 20 ? "text-amber-600" : "text-neutral-500"}`}
+              // 残りが少ないときも色を増やさず、太字で知らせる(0 未満は赤)
+              className={`font-mono text-sm tabular-nums ${remaining < 0 ? "font-bold text-red-700" : remaining <= 20 ? "font-bold text-neutral-950" : "text-neutral-600"}`}
             >
               {remaining}
             </span>
             <button
               type="submit"
               disabled={!canSubmit}
-              className="rounded-full bg-sky-700 px-5 py-1.5 font-bold text-white disabled:opacity-40"
+              className="rounded bg-sky-700 px-5 py-1.5 font-bold text-white hover:bg-sky-800 disabled:opacity-40"
             >
               {sending ? "投稿中…" : "投稿する"}
             </button>
           </div>
         </div>
 
-        {imageError && <p className="mt-2 text-sm text-red-600">{imageError}</p>}
+        {imageError && <p className="mt-2 text-sm text-red-700">{imageError}</p>}
         {createPost.error && (
-          <p className="mt-2 text-sm text-red-600">{errorMessage(createPost.error, "投稿")}</p>
+          <p className="mt-2 text-sm text-red-700">{errorMessage(createPost.error, "投稿")}</p>
         )}
       </form>
     </main>

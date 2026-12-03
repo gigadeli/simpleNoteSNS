@@ -36,7 +36,7 @@ export function PostImages({ images }: { images: Post["images"] }) {
             key={img.url}
             type="button"
             onClick={() => open(i)}
-            className="overflow-hidden rounded-lg border border-neutral-200"
+            className="overflow-hidden rounded border border-neutral-200"
             aria-label={`画像 ${i + 1} を拡大`}
           >
             {/* biome-ignore lint/performance/noImgElement: static export では next/image の最適化が使えないため */}
@@ -68,7 +68,7 @@ export function PostImages({ images }: { images: Post["images"] }) {
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
-          className="fixed top-3 right-3 rounded-full bg-black/70 px-4 py-2 text-sm font-bold text-white hover:bg-black"
+          className="fixed top-3 right-3 rounded bg-black/70 px-4 py-2 text-sm font-bold text-white hover:bg-black"
         >
           閉じる
         </button>

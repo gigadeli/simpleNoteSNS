@@ -6,7 +6,7 @@ export function Header() {
   const session = useSession();
 
   return (
-    <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white/80 backdrop-blur">
+    <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-xl items-center justify-between gap-3 px-4">
         <Link href="/" className="text-lg font-bold">
           simpleNote
@@ -34,7 +34,7 @@ export function Header() {
               <button
                 type="button"
                 onClick={session.retry}
-                className="rounded-full border border-neutral-300 px-3 py-1 font-bold text-neutral-800 hover:bg-neutral-100"
+                className="rounded border border-neutral-950 px-3 py-1 font-bold text-neutral-950 hover:bg-neutral-100"
               >
                 再接続
               </button>

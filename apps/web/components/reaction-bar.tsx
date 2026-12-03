@@ -55,14 +55,15 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
             disabled={!canReact}
             aria-pressed={mine}
             aria-label={`${emoji} ${post.reactionCounts[emoji]}件${mine ? "(リアクション済み)" : ""}`}
-            className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-sm tabular-nums ${
+            // 自分が付けたものは黒地に白(色だけに頼らず、地の濃さで区別する)
+            className={`flex items-center gap-1 rounded border px-2 py-0.5 text-sm ${
               mine
-                ? "border-sky-400 bg-sky-50 text-sky-700"
-                : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50"
+                ? "border-neutral-950 bg-neutral-950 text-white"
+                : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100"
             }`}
           >
             <span>{emoji}</span>
-            <span>{post.reactionCounts[emoji]}</span>
+            <span className="font-mono tabular-nums">{post.reactionCounts[emoji]}</span>
           </button>
         );
       })}
@@ -75,12 +76,12 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
             onClick={() => setPickerOpen((v) => !v)}
             aria-expanded={pickerOpen}
             aria-label="リアクションを付ける"
-            className="rounded-full border border-dashed border-neutral-300 px-2 py-0.5 text-sm text-neutral-500 hover:bg-neutral-50"
+            className="rounded border border-dashed border-neutral-400 px-2 py-0.5 text-sm text-neutral-600 hover:bg-neutral-100"
           >
             ＋
           </button>
           {pickerOpen && (
-            <div className="absolute bottom-full left-0 z-20 mb-1 flex gap-1 rounded-full border border-neutral-200 bg-white px-2 py-1 shadow-md">
+            <div className="absolute bottom-full left-0 z-20 mb-1 flex gap-1 rounded border border-neutral-950 bg-white px-1 py-1">
               {REACTIONS.map((emoji) => (
                 <button
                   key={emoji}
@@ -90,8 +91,8 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
                     setPickerOpen(false);
                   }}
                   aria-label={emoji}
-                  className={`rounded-full px-1 text-xl hover:bg-neutral-100 ${
-                    post.myReactions.includes(emoji) ? "bg-sky-100" : ""
+                  className={`rounded px-1 text-xl hover:bg-neutral-100 ${
+                    post.myReactions.includes(emoji) ? "bg-neutral-200" : ""
                   }`}
                 >
                   {emoji}
