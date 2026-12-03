@@ -7,9 +7,18 @@
  */
 import { useEffect, useRef } from "react";
 import { useTimeline } from "@/lib/posts";
+import { hasTimelineFilter, type TimelineFilter } from "@/lib/timeline-filter";
 import { PostCard } from "./post-card";
+import { useSession } from "./session-provider";
 
-export function Timeline() {
+export function Timeline({
+  filter,
+  onClearFilter,
+}: {
+  filter: TimelineFilter;
+  onClearFilter: () => void;
+}) {
+  const session = useSession();
   const {
     data,
     status,
@@ -19,7 +28,11 @@ export function Timeline() {
     hasNextPage,
     isFetchingNextPage,
     isFetchNextPageError,
-  } = useTimeline();
+  } = useTimeline(filter, {
+    // 「自分の投稿だけ」は、誰なのか(セッション)が決まってから取る。
+    // 先に取ると、まだ自分が分からず「0件」と出てしまう
+    enabled: !filter.mine || session.status === "ready",
+  });
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,6 +50,15 @@ export function Timeline() {
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
+  // 「自分の投稿だけ」は誰なのか分からないと取れない。確認に失敗したら、待たせ続けずにそう伝える
+  if (filter.mine && session.status === "error") {
+    return (
+      <div role="alert" className="p-6 text-center">
+        <p className="text-red-700">接続できないため、自分の投稿を表示できません</p>
+        <RetryButton onClick={session.retry} busy={false} />
+      </div>
+    );
+  }
   if (status === "pending") return <p className="p-6 text-center text-neutral-600">読み込み中…</p>;
   // 続きのページの読み込みに失敗したときも status は "error" になる。
   // そのときは読み込み済みの投稿を残したいので、全体のエラーは「まだ何も表示していない」ときだけ出す
@@ -53,6 +75,21 @@ export function Timeline() {
 
   const posts = data.pages.flatMap((p) => p.items);
   if (posts.length === 0) {
+    // 絞り込み中の0件を「まだ投稿がない」と見せない。条件を外す手段を出す
+    if (hasTimelineFilter(filter)) {
+      return (
+        <div className="p-6 text-center">
+          <p className="text-neutral-600">条件に合う投稿はありません</p>
+          <button
+            type="button"
+            onClick={onClearFilter}
+            className="mt-3 rounded border border-neutral-950 bg-white px-4 py-1.5 text-sm font-bold text-neutral-800 hover:bg-neutral-100"
+          >
+            条件をクリア
+          </button>
+        </div>
+      );
+    }
     return <p className="p-6 text-center text-neutral-600">まだ投稿がありません</p>;
   }
 

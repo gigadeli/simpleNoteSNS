@@ -21,3 +21,15 @@ export const IMAGE_MAX_EDGE = 1600;
 /** 使えるリアクション。`as const` で文字列リテラルの型として扱う */
 export const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🎉"] as const;
 export type Reaction = (typeof REACTIONS)[number];
+
+/** タイムラインのキーワード絞り込みの最大文字数 */
+export const MAX_SEARCH_LENGTH = 50;
+
+/** タイムラインの期間の絞り込み。値は「今から遡るミリ秒」 */
+export const TIMELINE_PERIOD_MS = {
+  day: 24 * 60 * 60 * 1000,
+  week: 7 * 24 * 60 * 60 * 1000,
+  month: 30 * 24 * 60 * 60 * 1000,
+} as const;
+export const TIMELINE_PERIODS = ["day", "week", "month"] as const;
+export type TimelinePeriod = (typeof TIMELINE_PERIODS)[number];

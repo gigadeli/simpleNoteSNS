@@ -1,7 +1,8 @@
 import { env } from "cloudflare:test";
 import type { Post, TimelineResponse } from "@app/shared";
+import { ulid } from "ulid";
 import { describe, expect, it } from "vitest";
-import { postForm, postJson, request, signUp } from "./helpers";
+import { fakeImage, postForm, postJson, request, signUp } from "./helpers";
 
 async function createPost(cookie: string, body: string) {
   const res = await postForm(cookie, { body });
@@ -93,6 +94,78 @@ describe("GET /api/posts", () => {
 
     expect((await timeline("", bob.cookie)).items[0]?.myReactions).toEqual(["👍"]);
     expect((await timeline("", alice.cookie)).items[0]?.myReactions).toEqual([]);
+  });
+});
+
+describe("GET /api/posts の絞り込み", () => {
+  it("mine=1 は自分の投稿だけ。誰か分からなければ0件", async () => {
+    const alice = await signUp();
+    const bob = await signUp();
+    await createPost(alice.cookie, "alice の投稿");
+    await createPost(bob.cookie, "bob の投稿");
+
+    const { items } = await timeline("?mine=1", alice.cookie);
+    expect(items.map((p) => p.body)).toEqual(["alice の投稿"]);
+    expect((await timeline("?mine=1")).items).toEqual([]);
+  });
+
+  it("images=1 は画像付きの投稿だけ", async () => {
+    const { cookie } = await signUp();
+    await createPost(cookie, "文字だけ");
+    const res = await postForm(cookie, { body: "画像あり", images: [{ bytes: fakeImage.webp() }] });
+    expect(res.status).toBe(201);
+
+    expect((await timeline("?images=1")).items.map((p) => p.body)).toEqual(["画像あり"]);
+  });
+
+  it("q は本文の部分一致。% と _ はただの文字として扱う", async () => {
+    const { cookie } = await signUp();
+    await createPost(cookie, "今日は晴れ");
+    await createPost(cookie, "100%の確率");
+    await createPost(cookie, "a_b");
+    await createPost(cookie, "axb");
+
+    expect((await timeline(`?q=${encodeURIComponent("晴れ")}`)).items.map((p) => p.body)).toEqual([
+      "今日は晴れ",
+    ]);
+    expect((await timeline(`?q=${encodeURIComponent("%")}`)).items.map((p) => p.body)).toEqual([
+      "100%の確率",
+    ]);
+    expect((await timeline("?q=a_b")).items.map((p) => p.body)).toEqual(["a_b"]);
+    // 空白だけのキーワードは指定なしと同じ
+    expect((await timeline("?q=%20%20")).items).toHaveLength(4);
+  });
+
+  it("period は投稿日時(ULID の時刻)で絞る", async () => {
+    const { cookie, user } = await signUp();
+    await createPost(cookie, "いま");
+    const tenDaysAgo = Date.now() - 10 * 24 * 60 * 60 * 1000;
+    await env.DB.prepare(
+      "INSERT INTO posts (id, user_id, body, created_at) VALUES (?, ?, '10日前', ?)",
+    )
+      .bind(ulid(tenDaysAgo), user.id, tenDaysAgo)
+      .run();
+
+    expect((await timeline("?period=week")).items.map((p) => p.body)).toEqual(["いま"]);
+    expect((await timeline("?period=month")).items.map((p) => p.body)).toEqual(["いま", "10日前"]);
+    expect((await request("/api/posts?period=year")).status).toBe(400);
+  });
+
+  it("条件は組み合わせられ(AND)、カーソルでの続きも同じ条件で取れる", async () => {
+    const alice = await signUp();
+    const bob = await signUp();
+    for (const n of [1, 2, 3]) await createPost(alice.cookie, `猫 ${n}`);
+    await createPost(alice.cookie, "犬");
+    await createPost(bob.cookie, "猫 bob");
+
+    const page1 = await timeline(`?mine=1&q=${encodeURIComponent("猫")}&limit=2`, alice.cookie);
+    expect(page1.items.map((p) => p.body)).toEqual(["猫 3", "猫 2"]);
+    const page2 = await timeline(
+      `?mine=1&q=${encodeURIComponent("猫")}&limit=2&cursor=${page1.nextCursor}`,
+      alice.cookie,
+    );
+    expect(page2.items.map((p) => p.body)).toEqual(["猫 1"]);
+    expect(page2.nextCursor).toBeNull();
   });
 });
 

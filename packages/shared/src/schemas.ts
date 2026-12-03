@@ -4,7 +4,13 @@
  * - フロント側: フォームのチェックや型として使う
  */
 import { z } from "zod";
-import { MAX_COMMENT_LENGTH, MAX_POST_LENGTH, REACTIONS } from "./constants";
+import {
+  MAX_COMMENT_LENGTH,
+  MAX_POST_LENGTH,
+  MAX_SEARCH_LENGTH,
+  REACTIONS,
+  TIMELINE_PERIODS,
+} from "./constants";
 import { countGraphemes } from "./text";
 
 /** 投稿本文。前後の空白を取り除き、書記素で200文字以内か確認する */
@@ -58,7 +64,19 @@ export const TIMELINE_PAGE_SIZE = 20;
 export const timelineQuerySchema = z.object({
   cursor: z.string().optional(), // この ID より古い投稿を返す(未指定なら最新から)
   limit: z.coerce.number().int().min(1).max(50).default(TIMELINE_PAGE_SIZE),
+  // ── 絞り込み(どれも省略可。複数指定すると AND) ──
+  mine: z.literal("1").optional(), // 自分の投稿だけ
+  images: z.literal("1").optional(), // 画像付きだけ
+  // 本文に含まれる文字。前後の空白は除き、空なら指定なしと同じ
+  q: z
+    .string()
+    .trim()
+    .max(MAX_SEARCH_LENGTH)
+    .optional()
+    .transform((s) => s || undefined),
+  period: z.enum(TIMELINE_PERIODS).optional(), // 投稿日時の範囲(今から遡る)
 });
+export type TimelineQuery = z.input<typeof timelineQuerySchema>;
 
 /** 投稿の画像(フェーズ4で中身が入る) */
 export const postImageSchema = z.object({

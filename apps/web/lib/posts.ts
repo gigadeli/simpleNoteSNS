@@ -17,17 +17,24 @@ import {
 import { api } from "./api";
 import { parseResponse } from "./fetcher";
 import type { ResizedImage } from "./image-resize";
+import { hasTimelineFilter, type TimelineFilter, toTimelineQuery } from "./timeline-filter";
 import { getTurnstileToken } from "./turnstile";
 
+/**
+ * タイムラインのキャッシュは絞り込み条件ごとに別々に持つ: ["timeline", 条件]。
+ * timelineKey は全部をまとめて指す前方一致用のキー
+ */
 export const timelineKey = ["timeline"] as const;
+const timelineQueryKey = (filter: TimelineFilter) => [...timelineKey, filter] as const;
 export type TimelineCache = InfiniteData<TimelineResponse, string | undefined>;
 
-/** タイムラインのキャッシュから、1件の投稿の「今の状態」を探す */
+/** タイムラインのキャッシュ(どの条件のものでも)から、1件の投稿の「今の状態」を探す */
 export function findPostInTimeline(queryClient: QueryClient, postId: string): Post | undefined {
-  const data = queryClient.getQueryData<TimelineCache>(timelineKey);
-  for (const page of data?.pages ?? []) {
-    const found = page.items.find((p) => p.id === postId);
-    if (found) return found;
+  for (const [, data] of queryClient.getQueriesData<TimelineCache>({ queryKey: timelineKey })) {
+    for (const page of data?.pages ?? []) {
+      const found = page.items.find((p) => p.id === postId);
+      if (found) return found;
+    }
   }
   return undefined;
 }
@@ -35,13 +42,14 @@ export function findPostInTimeline(queryClient: QueryClient, postId: string): Po
 /**
  * タイムラインのキャッシュの中の、1件の投稿だけを書き換える。
  * リアクションやコメント数の更新で、タイムライン全体を取り直さずに済む。
+ * 同じ投稿が複数の条件の一覧に入っていることがあるので、全部の一覧を書き換える
  */
 export function updatePostInTimeline(
   queryClient: QueryClient,
   postId: string,
   update: (post: Post) => Post,
 ) {
-  queryClient.setQueryData<TimelineCache>(timelineKey, (old) =>
+  queryClient.setQueriesData<TimelineCache>({ queryKey: timelineKey }, (old) =>
     old
       ? {
           ...old,
@@ -54,12 +62,17 @@ export function updatePostInTimeline(
   );
 }
 
-export function useTimeline() {
+export function useTimeline(filter: TimelineFilter, options: { enabled?: boolean } = {}) {
   return useInfiniteQuery({
-    queryKey: timelineKey,
+    queryKey: timelineQueryKey(filter),
     // pageParam = カーソル。最初のページは undefined(最新から)
     queryFn: ({ pageParam }) =>
-      parseResponse(api.api.posts.$get({ query: pageParam ? { cursor: pageParam } : {} })),
+      parseResponse(
+        api.api.posts.$get({
+          query: { ...toTimelineQuery(filter), ...(pageParam && { cursor: pageParam }) },
+        }),
+      ),
+    enabled: options.enabled,
     initialPageParam: undefined as string | undefined,
     // 次のページのカーソル。null/undefined を返すと hasNextPage が false になる
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -86,7 +99,13 @@ export function useCreatePost() {
       ),
     // 成功したら、再取得せずにキャッシュの先頭へ直接差し込む(リクエストを1回節約できる)
     onSuccess: (post) => {
-      queryClient.setQueryData<TimelineCache>(timelineKey, (old) => {
+      // 条件付きの一覧は、新しい投稿が条件に合うかをここでは判定しない(キーワードの一致など、
+      // サーバーと同じ判定を二重に持たないため)。古いと印を付け、次に開いたときに取り直させる
+      queryClient.invalidateQueries({
+        queryKey: timelineKey,
+        predicate: (q) => hasTimelineFilter((q.queryKey[1] ?? {}) as TimelineFilter),
+      });
+      queryClient.setQueryData<TimelineCache>(timelineQueryKey({}), (old) => {
         if (!old) return old; // まだタイムラインを開いていなければ何もしない(開いたときに取得される)
         const [first, ...rest] = old.pages;
         if (!first) return old;
@@ -103,8 +122,9 @@ export function useDeletePost() {
     // 楽観的更新: サーバーの返事を待たずに画面から消す。失敗したら元に戻す
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: timelineKey }); // 取得中のデータで上書きされないように
-      const previous = queryClient.getQueryData<TimelineCache>(timelineKey);
-      queryClient.setQueryData<TimelineCache>(timelineKey, (old) =>
+      // どの条件の一覧からも消す。失敗したときに戻せるよう、全部の一覧の今の状態を取っておく
+      const previous = queryClient.getQueriesData<TimelineCache>({ queryKey: timelineKey });
+      queryClient.setQueriesData<TimelineCache>({ queryKey: timelineKey }, (old) =>
         old
           ? {
               ...old,
@@ -115,7 +135,7 @@ export function useDeletePost() {
       return { previous };
     },
     onError: (_err, _id, context) => {
-      if (context?.previous) queryClient.setQueryData(timelineKey, context.previous);
+      for (const [key, data] of context?.previous ?? []) queryClient.setQueryData(key, data);
     },
   });
 }

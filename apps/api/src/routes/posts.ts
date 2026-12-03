@@ -1,12 +1,19 @@
 /**
  * 投稿 API
  *   GET    /api/posts?cursor=&limit=  タイムライン(新しい順・カーソル方式)
+ *          &mine=1&images=1&q=&period=   絞り込み(どれも省略可。複数指定すると AND)
  *   POST   /api/posts                 投稿する(本文 + 画像2枚まで。multipart/form-data)
  *   DELETE /api/posts/:id             自分の投稿を削除する(論理削除)
  */
-import { type Post, type TimelineResponse, timelineQuerySchema } from "@app/shared";
-import { and, asc, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import {
+  type Post,
+  TIMELINE_PERIOD_MS,
+  type TimelineResponse,
+  timelineQuerySchema,
+} from "@app/shared";
+import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, type SQL, sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { encodeTime } from "ulid";
 import type { Db } from "../db/client";
 import { postImages, posts, reactions, users } from "../db/schema";
 import { newId } from "../lib/id";
@@ -23,9 +30,33 @@ import type { AppEnv } from "../types";
 export const postsRoute = new Hono<AppEnv>()
   // ── タイムライン ──
   .get("/", validate("query", timelineQuerySchema), async (c) => {
-    const { cursor, limit } = c.req.valid("query");
+    const { cursor, limit, mine: onlyMine, images: withImages, q, period } = c.req.valid("query");
     const db = c.get("db");
     const me = c.get("user");
+
+    // 「自分の投稿だけ」はユーザーが決まっていないと何も出せない
+    if (onlyMine && !me)
+      return c.json({ items: [], nextCursor: null } satisfies TimelineResponse, 200);
+
+    const filters: (SQL | undefined)[] = [
+      isNull(posts.deletedAt),
+      cursor ? lt(posts.id, cursor) : undefined,
+      // idx_posts_user(user_id, id)が使える
+      onlyMine && me ? eq(posts.userId, me.id) : undefined,
+      withImages
+        ? exists(db.select({ one: sql`1` }).from(postImages).where(eq(postImages.postId, posts.id)))
+        : undefined,
+      // LIKE の % と _ は「任意の文字」の意味になるので、\ を付けてただの文字として探す
+      q ? sql`${posts.body} LIKE ${`%${escapeLike(q)}%`} ESCAPE '\\'` : undefined,
+      // 期間は created_at ではなく id で比べる。ULID の先頭10文字は作成時刻なので、
+      // 「その時刻の最小の ULID」以上 = その時刻以降に作られた投稿。主キーの並びがそのまま使える
+      period
+        ? gte(
+            posts.id,
+            `${encodeTime(Date.now() - TIMELINE_PERIOD_MS[period], 10)}0000000000000000`,
+          )
+        : undefined,
+    ];
 
     // カーソル方式のページング:
     //   「id < cursor」で前のページの続きから取る。ULID は時刻順なので id の降順 = 新しい順。
@@ -34,7 +65,7 @@ export const postsRoute = new Hono<AppEnv>()
       .select({ post: posts, author: { id: users.id, name: users.name } })
       .from(posts)
       .innerJoin(users, eq(posts.userId, users.id))
-      .where(and(isNull(posts.deletedAt), cursor ? lt(posts.id, cursor) : undefined))
+      .where(and(...filters))
       .orderBy(desc(posts.id))
       .limit(limit + 1);
 
@@ -195,4 +226,9 @@ function fetchMyReactions(db: Db, postIds: string[], userId: string) {
     .select({ postId: reactions.postId, emoji: reactions.emoji })
     .from(reactions)
     .where(and(eq(reactions.userId, userId), inArray(reactions.postId, postIds)));
+}
+
+/** LIKE の特殊文字(% _ と、エスケープに使う \ 自身)の前に \ を付ける */
+function escapeLike(s: string) {
+  return s.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
