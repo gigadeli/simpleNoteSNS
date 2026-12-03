@@ -58,7 +58,9 @@ export function requireTurnstile(action: "signup" | "post") {
           idempotency_key: crypto.randomUUID(),
         }),
       });
-      if (!res.ok) throw new Error(`siteverify HTTP ${res.status}`);
+      // siteverify は、シークレットキーが不正なときなどは 200 以外のステータスで
+      // { success: false, "error-codes": [...] } を返す。JSON が読めればそれで判定する
+      // (読めないときだけ「Turnstile が使えない」として 503 にする)
       result = await res.json<SiteverifyResponse>();
     } catch (err) {
       console.error("turnstile siteverify failed", err);

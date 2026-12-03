@@ -6,6 +6,9 @@
   "name": "simple-note-sns-admin",
   "main": "src/admin/index.ts",
   "compatibility_date": "2026-12-01",
+  // バージョンごとの Preview URL を作らない。Access で守るのは workers.dev の URL なので、
+  // 別の URL から管理画面に入れる抜け道を作らないようにする
+  "preview_urls": false,
 
   // 静的ファイルは一般用と同じ Next.js の書き出し結果を使う(/admin のページを含む)
   "assets": {
@@ -19,7 +22,7 @@
     {
       "binding": "DB",
       "database_name": "simple-note-sns",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "8f08e38a-9ab9-46a0-a7a2-e64aac9034e4",
       "migrations_dir": "migrations"
     }
   ],
@@ -27,8 +30,8 @@
 
   // Cloudflare Access の設定。デプロイ前に、Zero Trust ダッシュボードの値に置き換える
   "vars": {
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    "ACCESS_TEAM_DOMAIN": "https://dawn-leaf-812a.cloudflareaccess.com",
+    "ACCESS_AUD": "f0ff67993761f67877f1fda96389e84064c784d16e53763bfeba26b45381efeb"
   },
 
   // Secret(.dev.vars / `wrangler secret put -c wrangler.admin.jsonc`):

@@ -23,9 +23,9 @@
     {
       "binding": "DB",
       "database_name": "simple-note-sns",
-      // `wrangler d1 create simple-note-sns` で発行される ID に、デプロイ前に置き換える。
-      // ローカル開発(--local)では使われないので仮の値でよい
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // `wrangler d1 create simple-note-sns` で発行された ID(フェーズ7のデプロイで作成)。
+      // 秘密の値ではない(アカウントにログインしないと使えない)ので、Git に入れてよい
+      "database_id": "8f08e38a-9ab9-46a0-a7a2-e64aac9034e4",
       "migrations_dir": "migrations"
     }
   ],

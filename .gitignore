@@ -8,3 +8,6 @@ out/
 dist/
 *.tsbuildinfo
 next-env.d.ts
+
+# デプロイ時に一時的に作る Secret のファイル(コミットしない)
+.secrets*
