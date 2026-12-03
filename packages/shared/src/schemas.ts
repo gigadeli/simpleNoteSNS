@@ -48,14 +48,8 @@ export type SessionResponse = z.infer<typeof sessionResponseSchema>;
 /** タイムライン1ページあたりの件数 */
 export const TIMELINE_PAGE_SIZE = 20;
 
-/**
- * POST /api/posts のリクエスト(フェーズ3はテキストのみ。画像はフェーズ4で multipart にする)
- * 本文は空にできない(フェーズ4で「画像があれば本文は空でもよい」に変える)
- */
-export const createPostSchema = z.object({
-  body: postBodySchema.refine((s) => s.length > 0, { message: "本文を入力してください" }),
-});
-export type CreatePostInput = z.infer<typeof createPostSchema>;
+// POST /api/posts のリクエストは multipart/form-data(画像ファイルを含む)なので、
+// File 型を扱えるサーバー側(apps/api/src/lib/post-form.ts)でスキーマを定義している。
 
 /**
  * GET /api/posts のクエリ文字列。

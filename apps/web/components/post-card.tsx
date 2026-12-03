@@ -1,6 +1,7 @@
 "use client";
 import type { Post } from "@app/shared";
 import { useDeletePost } from "@/lib/posts";
+import { PostImages } from "./post-images";
 import { RelativeTime } from "./relative-time";
 import { useSession } from "./session-provider";
 
@@ -30,7 +31,8 @@ export function PostCard({ post }: { post: Post }) {
       </header>
       {/* whitespace-pre-wrap: 改行をそのまま表示 / break-words: 長い URL などを折り返す。
           React は文字列を自動でエスケープするので、本文に HTML が入っていても実行されない */}
-      <p className="mt-1 whitespace-pre-wrap break-words">{post.body}</p>
+      {post.body && <p className="mt-1 whitespace-pre-wrap break-words">{post.body}</p>}
+      <PostImages images={post.images} />
     </article>
   );
 }

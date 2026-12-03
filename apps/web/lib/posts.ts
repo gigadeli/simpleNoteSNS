@@ -15,6 +15,7 @@ import {
 } from "@tanstack/react-query";
 import { api } from "./api";
 import { parseResponse } from "./fetcher";
+import type { ResizedImage } from "./image-resize";
 
 export const timelineKey = ["timeline"] as const;
 type TimelineCache = InfiniteData<TimelineResponse, string | undefined>;
@@ -34,7 +35,17 @@ export function useTimeline() {
 export function useCreatePost() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: string) => parseResponse(api.api.posts.$post({ json: { body } })),
+    // multipart/form-data で送る。hc は form の値が配列なら、同じキーで1件ずつ append してくれる
+    mutationFn: (input: { body: string; images: ResizedImage[] }) =>
+      parseResponse(
+        api.api.posts.$post({
+          form: {
+            body: input.body,
+            "images[]": input.images.map((img) => img.file),
+            "dims[]": input.images.map((img) => `${img.width}x${img.height}`),
+          },
+        }),
+      ),
     // 成功したら、再取得せずにキャッシュの先頭へ直接差し込む(リクエストを1回節約できる)
     onSuccess: (post) => {
       queryClient.setQueryData<TimelineCache>(timelineKey, (old) => {

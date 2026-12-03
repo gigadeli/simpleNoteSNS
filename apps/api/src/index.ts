@@ -13,6 +13,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { createDb } from "./db/client";
 import { session } from "./middleware/session";
 import { healthRoute } from "./routes/health";
+import { imagesRoute } from "./routes/images";
 import { meRoute } from "./routes/me";
 import { postsRoute } from "./routes/posts";
 import { sessionRoute } from "./routes/session";
@@ -38,6 +39,9 @@ const routes = app
   .route("/session", sessionRoute)
   .route("/me", meRoute)
   .route("/posts", postsRoute);
+
+// 画像の配信(/img/*)。フロントは <img src> で読むだけなので、RPC の型には含めない
+app.route("/img", imagesRoute);
 
 // 未定義の /api/* は JSON で 404 を返す
 app.notFound((c) => c.json({ error: "not_found" }, 404));

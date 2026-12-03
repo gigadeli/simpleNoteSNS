@@ -29,5 +29,15 @@
     }
   ],
 
+  // ── R2(画像の保存先) ──
+  // コードからは env.IMAGES で使える。ローカル開発では .wrangler/state/v3/r2/ に保存される。
+  // デプロイ前に `wrangler r2 bucket create simple-note-sns-images` で作成する
+  "r2_buckets": [
+    {
+      "binding": "IMAGES",
+      "bucket_name": "simple-note-sns-images"
+    }
+  ],
+
   "observability": { "enabled": true }
 }

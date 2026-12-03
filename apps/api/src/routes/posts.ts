@@ -1,20 +1,17 @@
 /**
  * 投稿 API
  *   GET    /api/posts?cursor=&limit=  タイムライン(新しい順・カーソル方式)
- *   POST   /api/posts                 投稿する(フェーズ3はテキストのみ)
+ *   POST   /api/posts                 投稿する(本文 + 画像2枚まで。multipart/form-data)
  *   DELETE /api/posts/:id             自分の投稿を削除する(論理削除)
  */
-import {
-  createPostSchema,
-  type Post,
-  type TimelineResponse,
-  timelineQuerySchema,
-} from "@app/shared";
+import { type Post, type TimelineResponse, timelineQuerySchema } from "@app/shared";
 import { and, asc, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Db } from "../db/client";
 import { postImages, posts, reactions, users } from "../db/schema";
 import { newId } from "../lib/id";
+import { type ImageType, imageKey, sniffImageType } from "../lib/image";
+import { createPostFormSchema } from "../lib/post-form";
 import { validate } from "../lib/validator";
 import { requireActiveUser, requireUser } from "../middleware/session";
 import type { AppEnv } from "../types";
@@ -68,25 +65,75 @@ export const postsRoute = new Hono<AppEnv>()
     return c.json(body, 200);
   })
 
-  // ── 投稿する ──
-  .post("/", requireActiveUser, validate("json", createPostSchema), async (c) => {
-    const { body } = c.req.valid("json"); // ここに来た時点で、trim 済み・200文字以内が保証されている
+  // ── 投稿する(multipart/form-data) ──
+  .post("/", requireActiveUser, validate("form", createPostFormSchema), async (c) => {
+    // ここに来た時点で、本文は trim 済み・200文字以内、画像は2枚以内・1枚1MB以内が保証されている
+    const { body, "images[]": files, "dims[]": dims } = c.req.valid("form");
     const user = c.get("user");
-    const now = new Date();
 
-    const post = {
-      id: newId(),
-      userId: user.id,
-      body,
-      createdAt: now,
-    };
-    await c.get("db").insert(posts).values(post);
+    // 1. ファイルの中身を確かめる(マジックバイト)
+    const types: ImageType[] = [];
+    for (const file of files) {
+      const type = await sniffImageType(file);
+      if (!type) return c.json({ error: "unsupported_image" as const }, 400);
+      types.push(type);
+    }
+
+    const now = new Date();
+    const postId = newId();
+    const images = files.map((file, i) => {
+      const id = newId();
+      const type = types[i] as ImageType;
+      const dim = dims[i] ?? { width: 1, height: 1 };
+      return {
+        file,
+        type,
+        row: {
+          id,
+          postId,
+          r2Key: imageKey(postId, id, type.ext),
+          width: dim.width,
+          height: dim.height,
+          position: i,
+        },
+      };
+    });
+
+    // 2. 先に R2 へ画像を保存する
+    await Promise.all(
+      images.map(async ({ file, type, row }) =>
+        c.env.IMAGES.put(row.r2Key, await file.arrayBuffer(), {
+          httpMetadata: { contentType: type.contentType },
+        }),
+      ),
+    );
+
+    // 3. D1 に投稿と画像の行を入れる。失敗したら、R2 に置いた画像を消す。
+    //    (R2 と D1 をまたぐトランザクションはないので、失敗時の後始末を自分で書く)
+    const db = c.get("db");
+    try {
+      const insertPost = db
+        .insert(posts)
+        .values({ id: postId, userId: user.id, body, createdAt: now });
+      if (images.length > 0) {
+        await db.batch([insertPost, db.insert(postImages).values(images.map((img) => img.row))]);
+      } else {
+        await insertPost;
+      }
+    } catch (err) {
+      await c.env.IMAGES.delete(images.map((img) => img.row.r2Key));
+      throw err;
+    }
 
     const created: Post = {
-      id: post.id,
-      body: post.body,
+      id: postId,
+      body,
       author: { id: user.id, name: user.name },
-      images: [],
+      images: images.map(({ row }) => ({
+        url: `/img/${row.r2Key}`,
+        width: row.width,
+        height: row.height,
+      })),
       reactionCounts: {},
       myReactions: [],
       commentCount: 0,
@@ -112,6 +159,16 @@ export const postsRoute = new Hono<AppEnv>()
 
     // 論理削除: 行は消さずに deleted_at を入れる(管理画面で経緯を確認できるように)
     await db.update(posts).set({ deletedAt: new Date() }).where(eq(posts.id, id));
+
+    // 画像は R2 から消す(容量の節約と、消したはずの画像が URL で見られ続けないように)。
+    // 利用者を待たせないよう、レスポンスを返した後に waitUntil で行う
+    const keys = await db
+      .select({ key: postImages.r2Key })
+      .from(postImages)
+      .where(eq(postImages.postId, id));
+    if (keys.length > 0) {
+      c.executionCtx.waitUntil(c.env.IMAGES.delete(keys.map((k) => k.key)));
+    }
     return c.body(null, 204);
   });
 

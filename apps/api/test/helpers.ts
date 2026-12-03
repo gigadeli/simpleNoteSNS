@@ -36,3 +36,33 @@ export function postJson(path: string, body: unknown, cookie?: string) {
     body: JSON.stringify(body),
   });
 }
+
+/** multipart/form-data で投稿する(ブラウザの FormData と同じ形) */
+export function postForm(
+  cookie: string,
+  fields: { body?: string; images?: { bytes: Uint8Array; type?: string; dims?: string }[] },
+) {
+  const form = new FormData();
+  if (fields.body !== undefined) form.append("body", fields.body);
+  for (const img of fields.images ?? []) {
+    form.append("images[]", new File([img.bytes], "image", { type: img.type ?? "image/webp" }));
+    form.append("dims[]", img.dims ?? "100x50");
+  }
+  return request("/api/posts", { method: "POST", headers: { cookie }, body: form });
+}
+
+/** 先頭がマジックバイトになっている、テスト用の偽の画像データ */
+export const fakeImage = {
+  webp: (size = 64) => {
+    const b = new Uint8Array(size);
+    b.set(new TextEncoder().encode("RIFF"), 0);
+    b.set(new TextEncoder().encode("WEBP"), 8);
+    return b;
+  },
+  jpeg: (size = 64) => {
+    const b = new Uint8Array(size);
+    b.set([0xff, 0xd8, 0xff, 0xe0], 0);
+    return b;
+  },
+  png: () => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]),
+};

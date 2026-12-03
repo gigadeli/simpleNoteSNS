@@ -2,28 +2,73 @@
 /**
  * 投稿画面。
  * - 残り文字数を書記素で数えて表示(API と同じ countGraphemes を使うので判定がずれない)
+ * - 画像は2枚まで。選んだ時点でブラウザ内で縮小・WebP 化し、プレビューを出す
  * - Ctrl+Enter(Mac は ⌘+Enter)でも投稿できる
  */
-import { countGraphemes, MAX_POST_LENGTH } from "@app/shared";
+import { countGraphemes, MAX_IMAGES_PER_POST, MAX_POST_LENGTH } from "@app/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorCode } from "@/lib/fetcher";
+import { type ResizedImage, resizeImage } from "@/lib/image-resize";
 import { useCreatePost } from "@/lib/posts";
 
 export default function PostPage() {
   const router = useRouter();
   const createPost = useCreatePost();
   const [body, setBody] = useState("");
+  const [images, setImages] = useState<ResizedImage[]>([]);
+  const [processing, setProcessing] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 画面を離れるときに、プレビュー用の URL を解放する(メモリリーク防止)
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+  useEffect(
+    () => () => {
+      for (const img of imagesRef.current) URL.revokeObjectURL(img.previewUrl);
+    },
+    [],
+  );
 
   const remaining = MAX_POST_LENGTH - countGraphemes(body.trim());
-  const canSubmit = body.trim().length > 0 && remaining >= 0 && !createPost.isPending;
+  const hasContent = body.trim().length > 0 || images.length > 0;
+  const canSubmit = hasContent && remaining >= 0 && !processing && !createPost.isPending;
+
+  const addImages = async (files: FileList | null) => {
+    if (!files) return;
+    setImageError(null);
+    const slots = MAX_IMAGES_PER_POST - images.length;
+    const picked = Array.from(files).slice(0, slots);
+    if (files.length > slots) setImageError(`画像は${MAX_IMAGES_PER_POST}枚までです`);
+
+    setProcessing(true);
+    try {
+      for (const file of picked) {
+        const resized = await resizeImage(file);
+        setImages((prev) => [...prev, resized]);
+      }
+    } catch (e) {
+      setImageError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setProcessing(false);
+      // 同じファイルをもう一度選んでも onChange が発火するように、選択状態を空にする
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setImages((prev) => {
+      const target = prev[index];
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((_, i) => i !== index);
+    });
+  };
 
   const submit = () => {
     if (!canSubmit) return;
-    createPost.mutate(body, {
-      onSuccess: () => router.push("/"),
-    });
+    createPost.mutate({ body, images }, { onSuccess: () => router.push("/") });
   };
 
   return (
@@ -48,10 +93,51 @@ export default function PostPage() {
           className="w-full resize-none text-base outline-none"
         />
 
+        {images.length > 0 && (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {images.map((img, i) => (
+              <div key={img.previewUrl} className="relative">
+                {/* biome-ignore lint/performance/noImgElement: static export では next/image の最適化が使えないため */}
+                <img
+                  src={img.previewUrl}
+                  alt={`添付画像 ${i + 1}`}
+                  className="aspect-square w-full rounded-md object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => removeImage(i)}
+                  aria-label={`画像 ${i + 1} を削除`}
+                  className="absolute top-1 right-1 h-7 w-7 rounded-full bg-black/60 text-white hover:bg-black/80"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         <div className="mt-2 flex items-center justify-between border-t border-neutral-100 pt-3">
-          <Link href="/" className="text-sm text-neutral-500 hover:underline">
-            キャンセル
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/" className="text-sm text-neutral-500 hover:underline">
+              キャンセル
+            </Link>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={images.length >= MAX_IMAGES_PER_POST || processing}
+              className="rounded-full border border-neutral-300 px-3 py-1 text-sm disabled:opacity-40"
+            >
+              {processing ? "画像を処理中…" : `画像 (${images.length}/${MAX_IMAGES_PER_POST})`}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => addImages(e.target.files)}
+            />
+          </div>
           <div className="flex items-center gap-3">
             <span
               className={`text-sm tabular-nums ${remaining < 0 ? "font-bold text-red-600" : remaining <= 20 ? "text-amber-600" : "text-neutral-400"}`}
@@ -68,6 +154,7 @@ export default function PostPage() {
           </div>
         </div>
 
+        {imageError && <p className="mt-2 text-sm text-red-600">{imageError}</p>}
         {createPost.error && (
           <p className="mt-2 text-sm text-red-600">
             {errorCode(createPost.error) === "banned"

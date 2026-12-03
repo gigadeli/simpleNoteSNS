@@ -1,10 +1,10 @@
 import { env } from "cloudflare:test";
 import type { Post, TimelineResponse } from "@app/shared";
 import { describe, expect, it } from "vitest";
-import { postJson, request, signUp } from "./helpers";
+import { postForm, postJson, request, signUp } from "./helpers";
 
 async function createPost(cookie: string, body: string) {
-  const res = await postJson("/api/posts", { body }, cookie);
+  const res = await postForm(cookie, { body });
   expect(res.status).toBe(201);
   return res.json<Post>();
 }
@@ -17,7 +17,7 @@ async function timeline(query = "", cookie?: string) {
 
 describe("POST /api/posts", () => {
   it("未ログインでは 401", async () => {
-    const res = await postJson("/api/posts", { body: "hello" });
+    const res = await postJson("/api/posts", { body: "hello" }); // Cookie なし
     expect(res.status).toBe(401);
   });
 
@@ -30,7 +30,7 @@ describe("POST /api/posts", () => {
 
   it("空白だけの本文は 400", async () => {
     const { cookie } = await signUp();
-    const res = await postJson("/api/posts", { body: "   " }, cookie);
+    const res = await postForm(cookie, { body: "   " });
     expect(res.status).toBe(400);
     const body = await res.json<{ error: string; issues: { path: string }[] }>();
     expect(body.error).toBe("validation_error");
@@ -39,14 +39,14 @@ describe("POST /api/posts", () => {
 
   it("200文字ちょうどは OK、201文字は 400(絵文字は1文字と数える)", async () => {
     const { cookie } = await signUp();
-    expect((await postJson("/api/posts", { body: "👍".repeat(200) }, cookie)).status).toBe(201);
-    expect((await postJson("/api/posts", { body: "あ".repeat(201) }, cookie)).status).toBe(400);
+    expect((await postForm(cookie, { body: "👍".repeat(200) })).status).toBe(201);
+    expect((await postForm(cookie, { body: "あ".repeat(201) })).status).toBe(400);
   });
 
   it("BAN されたユーザーは 403", async () => {
     const { cookie, user } = await signUp();
     await env.DB.prepare("UPDATE users SET status = 'banned' WHERE id = ?").bind(user.id).run();
-    const res = await postJson("/api/posts", { body: "hello" }, cookie);
+    const res = await postForm(cookie, { body: "hello" });
     expect(res.status).toBe(403);
   });
 });
