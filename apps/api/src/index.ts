@@ -12,10 +12,12 @@ import { logger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
 import { createDb } from "./db/client";
 import { session } from "./middleware/session";
+import { commentsRoute, postCommentsRoute } from "./routes/comments";
 import { healthRoute } from "./routes/health";
 import { imagesRoute } from "./routes/images";
 import { meRoute } from "./routes/me";
 import { postsRoute } from "./routes/posts";
+import { reactionsRoute } from "./routes/reactions";
 import { sessionRoute } from "./routes/session";
 import type { AppEnv } from "./types";
 
@@ -38,7 +40,11 @@ const routes = app
   .route("/health", healthRoute)
   .route("/session", sessionRoute)
   .route("/me", meRoute)
-  .route("/posts", postsRoute);
+  .route("/posts", postsRoute)
+  // マウント先のパスに :id を含めると、子のルートからも c.req.param("id") で取れる
+  .route("/posts/:id/reactions", reactionsRoute)
+  .route("/posts/:id/comments", postCommentsRoute)
+  .route("/comments", commentsRoute);
 
 // 画像の配信(/img/*)。フロントは <img src> で読むだけなので、RPC の型には含めない
 app.route("/img", imagesRoute);

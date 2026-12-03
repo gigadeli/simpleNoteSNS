@@ -9,6 +9,7 @@
 import type { Post, TimelineResponse } from "@app/shared";
 import {
   type InfiniteData,
+  type QueryClient,
   useInfiniteQuery,
   useMutation,
   useQueryClient,
@@ -18,7 +19,39 @@ import { parseResponse } from "./fetcher";
 import type { ResizedImage } from "./image-resize";
 
 export const timelineKey = ["timeline"] as const;
-type TimelineCache = InfiniteData<TimelineResponse, string | undefined>;
+export type TimelineCache = InfiniteData<TimelineResponse, string | undefined>;
+
+/** タイムラインのキャッシュから、1件の投稿の「今の状態」を探す */
+export function findPostInTimeline(queryClient: QueryClient, postId: string): Post | undefined {
+  const data = queryClient.getQueryData<TimelineCache>(timelineKey);
+  for (const page of data?.pages ?? []) {
+    const found = page.items.find((p) => p.id === postId);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * タイムラインのキャッシュの中の、1件の投稿だけを書き換える。
+ * リアクションやコメント数の更新で、タイムライン全体を取り直さずに済む。
+ */
+export function updatePostInTimeline(
+  queryClient: QueryClient,
+  postId: string,
+  update: (post: Post) => Post,
+) {
+  queryClient.setQueryData<TimelineCache>(timelineKey, (old) =>
+    old
+      ? {
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            items: page.items.map((p) => (p.id === postId ? update(p) : p)),
+          })),
+        }
+      : old,
+  );
+}
 
 export function useTimeline() {
   return useInfiniteQuery({

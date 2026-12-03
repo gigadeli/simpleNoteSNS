@@ -4,7 +4,7 @@
  * - フロント側: フォームのチェックや型として使う
  */
 import { z } from "zod";
-import { MAX_POST_LENGTH } from "./constants";
+import { MAX_COMMENT_LENGTH, MAX_POST_LENGTH, REACTIONS } from "./constants";
 import { countGraphemes } from "./text";
 
 /** 投稿本文。前後の空白を取り除き、書記素で200文字以内か確認する */
@@ -86,3 +86,63 @@ export const timelineResponseSchema = z.object({
   nextCursor: z.string().nullable(), // null = これ以上古い投稿はない
 });
 export type TimelineResponse = z.infer<typeof timelineResponseSchema>;
+
+// ─────────────────────────────────────────────
+// リアクション(フェーズ5)
+// ─────────────────────────────────────────────
+
+/** URL の :emoji。決められた絵文字以外は受け付けない */
+export const reactionParamSchema = z.object({
+  id: z.string(),
+  emoji: z.enum(REACTIONS),
+});
+
+/** PUT / DELETE /api/posts/:id/reactions/:emoji のレスポンス(更新後の状態) */
+export const reactionStateSchema = z.object({
+  reactionCounts: z.record(z.string(), z.number()),
+  myReactions: z.array(z.string()),
+});
+export type ReactionState = z.infer<typeof reactionStateSchema>;
+
+// ─────────────────────────────────────────────
+// コメント(フェーズ5)
+// ─────────────────────────────────────────────
+
+/** コメント一覧1ページあたりの件数 */
+export const COMMENTS_PAGE_SIZE = 20;
+
+export const createCommentSchema = z.object({
+  body: z
+    .string()
+    .trim()
+    .min(1, { message: "コメントを入力してください" })
+    .refine((s) => countGraphemes(s) <= MAX_COMMENT_LENGTH, {
+      message: `${MAX_COMMENT_LENGTH}文字以内で入力してください`,
+    }),
+});
+
+export const commentsQuerySchema = z.object({
+  cursor: z.string().optional(), // この ID より新しいコメントを返す(コメントは古い順に並べる)
+});
+
+export const commentSchema = z.object({
+  id: z.string(),
+  postId: z.string(),
+  body: z.string(),
+  author: publicUserSchema.pick({ id: true, name: true }),
+  createdAt: z.number(),
+});
+export type Comment = z.infer<typeof commentSchema>;
+
+export const commentsResponseSchema = z.object({
+  items: z.array(commentSchema),
+  nextCursor: z.string().nullable(),
+});
+export type CommentsResponse = z.infer<typeof commentsResponseSchema>;
+
+/** POST /api/posts/:id/comments のレスポンス */
+export const createCommentResponseSchema = z.object({
+  comment: commentSchema,
+  commentCount: z.number(), // 更新後のコメント数
+});
+export type CreateCommentResponse = z.infer<typeof createCommentResponseSchema>;
