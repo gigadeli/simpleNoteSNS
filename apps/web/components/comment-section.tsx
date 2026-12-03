@@ -37,7 +37,7 @@ export function CommentSection({ postId }: { postId: string }) {
 
   return (
     <div className="mt-2 rounded-lg bg-neutral-50 p-3 text-sm">
-      {status === "pending" && <p className="text-neutral-400">読み込み中…</p>}
+      {status === "pending" && <p className="text-neutral-500">読み込み中…</p>}
       {status === "error" && <p className="text-red-600">コメントを読み込めませんでした</p>}
 
       {comments.length > 0 && (
@@ -50,7 +50,7 @@ export function CommentSection({ postId }: { postId: string }) {
                 {session.user?.id === c.author.id && (
                   <button
                     type="button"
-                    className="ml-auto hover:text-red-600"
+                    className="-my-1 -mr-2 ml-auto inline-flex min-h-8 items-center px-2 hover:text-red-700"
                     onClick={() => {
                       if (confirm("このコメントを削除しますか？")) deleteComment.mutate(c.id);
                     }}
@@ -65,14 +65,14 @@ export function CommentSection({ postId }: { postId: string }) {
         </ul>
       )}
       {status === "success" && comments.length === 0 && (
-        <p className="text-neutral-400">まだコメントはありません</p>
+        <p className="text-neutral-500">まだコメントはありません</p>
       )}
       {hasNextPage && (
         <button
           type="button"
           onClick={() => fetchNextPage()}
           disabled={isFetchingNextPage}
-          className="mt-2 text-sky-600 hover:underline"
+          className="mt-2 text-sky-700 hover:underline"
         >
           {isFetchingNextPage ? "読み込み中…" : "さらに表示"}
         </button>
@@ -93,14 +93,14 @@ export function CommentSection({ postId }: { postId: string }) {
           className="min-w-0 flex-1 rounded-full border border-neutral-300 bg-white px-3 py-1.5 outline-none focus:border-sky-400"
         />
         <span
-          className={`text-xs tabular-nums ${remaining < 0 ? "font-bold text-red-600" : "text-neutral-400"}`}
+          className={`text-xs tabular-nums ${remaining < 0 ? "font-bold text-red-600" : "text-neutral-500"}`}
         >
           {remaining}
         </span>
         <button
           type="submit"
           disabled={!canSubmit}
-          className="rounded-full bg-sky-500 px-3 py-1.5 font-bold text-white disabled:opacity-40"
+          className="rounded-full bg-sky-700 px-3 py-1.5 font-bold text-white disabled:opacity-40"
         >
           送信
         </button>

@@ -18,13 +18,14 @@ export function PostCard({ post }: { post: Post }) {
     <article className="border-b border-neutral-200 bg-white px-4 py-3">
       <header className="flex items-center gap-2 text-sm">
         <span className="font-bold">{post.author.name}</span>
-        <span className="text-neutral-400">
+        <span className="text-neutral-500">
           · <RelativeTime ms={post.createdAt} />
         </span>
         {isMine && (
           <button
             type="button"
-            className="ml-auto text-xs text-neutral-400 hover:text-red-600"
+            // 見た目は小さいまま、押せる範囲(縦 32px)を広げる
+            className="-my-1 -mr-2 ml-auto inline-flex min-h-8 items-center px-2 text-xs text-neutral-500 hover:text-red-700"
             onClick={() => {
               if (confirm("この投稿を削除しますか？")) deletePost.mutate(post.id);
             }}
@@ -44,6 +45,7 @@ export function PostCard({ post }: { post: Post }) {
           type="button"
           onClick={() => setCommentsOpen((v) => !v)}
           aria-expanded={commentsOpen}
+          aria-label={`コメント ${post.commentCount}件`}
           className="shrink-0 rounded-full px-2 py-0.5 text-sm text-neutral-500 hover:bg-neutral-100"
         >
           💬 {post.commentCount}

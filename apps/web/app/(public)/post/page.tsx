@@ -83,8 +83,10 @@ export default function PostPage() {
           e.preventDefault();
           submit();
         }}
-        className="rounded-lg border border-neutral-200 bg-white p-4"
+        // 入力欄そのものは枠を持たないので、フォーカス中はフォーム全体の枠で示す
+        className="rounded-lg border border-neutral-200 bg-white p-4 focus-within:border-sky-700 focus-within:ring-2 focus-within:ring-sky-700/20"
       >
+        <h1 className="sr-only">投稿する</h1>
         <textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
@@ -92,9 +94,11 @@ export default function PostPage() {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit();
           }}
           placeholder="いまなにしてる？"
+          aria-label="投稿の本文"
           rows={5}
           // biome-ignore lint/a11y/noAutofocus: 投稿画面を開いたらすぐ入力できるようにする
           autoFocus
+          // unslop-anything-ignore focus-removed -- フォーカスはフォームの focus-within で示している
           className="w-full resize-none text-base outline-none"
         />
 
@@ -145,14 +149,14 @@ export default function PostPage() {
           </div>
           <div className="flex items-center gap-3">
             <span
-              className={`text-sm tabular-nums ${remaining < 0 ? "font-bold text-red-600" : remaining <= 20 ? "text-amber-600" : "text-neutral-400"}`}
+              className={`text-sm tabular-nums ${remaining < 0 ? "font-bold text-red-600" : remaining <= 20 ? "text-amber-600" : "text-neutral-500"}`}
             >
               {remaining}
             </span>
             <button
               type="submit"
               disabled={!canSubmit}
-              className="rounded-full bg-sky-500 px-5 py-1.5 font-bold text-white disabled:opacity-40"
+              className="rounded-full bg-sky-700 px-5 py-1.5 font-bold text-white disabled:opacity-40"
             >
               {sending ? "投稿中…" : "投稿する"}
             </button>

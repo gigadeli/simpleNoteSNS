@@ -10,6 +10,7 @@
  *
  * ライトボックスは HTML 標準の <dialog> を使う。showModal() で開くと、
  * 背景の操作を止める・Esc で閉じる・フォーカスを閉じ込める、をブラウザがやってくれる。
+ * タッチ操作では Esc が押せないので、右上に「閉じる」ボタンも置く(開いたときのフォーカス先にもなる)。
  */
 import type { Post } from "@app/shared";
 import { useRef, useState } from "react";
@@ -64,6 +65,13 @@ export function PostImages({ images }: { images: Post["images"] }) {
         }}
         className="m-auto max-h-none max-w-none bg-transparent p-0 backdrop:bg-black/80"
       >
+        <button
+          type="button"
+          onClick={() => dialogRef.current?.close()}
+          className="fixed top-3 right-3 rounded-full bg-black/70 px-4 py-2 text-sm font-bold text-white hover:bg-black"
+        >
+          閉じる
+        </button>
         {opened && (
           // biome-ignore lint/performance/noImgElement: 同上
           <img

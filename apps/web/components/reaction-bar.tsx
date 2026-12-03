@@ -3,15 +3,37 @@
  * リアクションの表示と付け外し。
  * - 付いているリアクションを「絵文字 + 数」で並べる。自分が付けたものは色を変える
  * - 「＋」で6種類の絵文字を出し、選ぶと付ける(付いていれば外す)
+ * - 絵文字の一覧は Esc キー・一覧の外側のクリックで閉じる。Esc のときは「＋」にフォーカスを戻す
  */
 import { REACTIONS, type Reaction } from "@app/shared";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Post } from "@/lib/posts";
 import { useToggleReaction } from "@/lib/reactions";
 
 export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean }) {
   const toggle = useToggleReaction(post);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  // 開いている間だけ、Esc と外側のクリックを見張る
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setPickerOpen(false);
+      toggleRef.current?.focus();
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!pickerRef.current?.contains(e.target as Node)) setPickerOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [pickerOpen]);
 
   // 表示順は REACTIONS の定義順にそろえる(数が変わるたびに並びが動かないように)
   const shown = REACTIONS.filter((e) => (post.reactionCounts[e] ?? 0) > 0);
@@ -46,8 +68,9 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
       })}
 
       {canReact && (
-        <div className="relative">
+        <div ref={pickerRef} className="relative">
           <button
+            ref={toggleRef}
             type="button"
             onClick={() => setPickerOpen((v) => !v)}
             aria-expanded={pickerOpen}
@@ -67,7 +90,7 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
                     setPickerOpen(false);
                   }}
                   aria-label={emoji}
-                  className={`rounded-full px-1 text-xl hover:scale-125 ${
+                  className={`rounded-full px-1 text-xl hover:bg-neutral-100 ${
                     post.myReactions.includes(emoji) ? "bg-sky-100" : ""
                   }`}
                 >
