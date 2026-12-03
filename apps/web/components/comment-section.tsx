@@ -7,7 +7,7 @@
 import { countGraphemes, MAX_COMMENT_LENGTH } from "@app/shared";
 import { useState } from "react";
 import { useComments, useCreateComment, useDeleteComment } from "@/lib/comments";
-import { errorCode } from "@/lib/fetcher";
+import { errorMessage } from "@/lib/fetcher";
 import { RelativeTime } from "./relative-time";
 import { useSession } from "./session-provider";
 
@@ -106,11 +106,7 @@ export function CommentSection({ postId }: { postId: string }) {
         </button>
       </form>
       {createComment.error && (
-        <p className="mt-1 text-xs text-red-600">
-          {errorCode(createComment.error) === "banned"
-            ? "このアカウントはコメントできません"
-            : "コメントできませんでした"}
-        </p>
+        <p className="mt-1 text-xs text-red-600">{errorMessage(createComment.error, "コメント")}</p>
       )}
     </div>
   );

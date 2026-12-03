@@ -31,5 +31,10 @@
     "ACCESS_AUD": ""
   },
 
+  // Secret(.dev.vars / `wrangler secret put -c wrangler.admin.jsonc`):
+  //   TRACE_SECRET … IP アドレスで検索するときに、一般用と同じ秘密鍵でハッシュ化する(フェーズ7)
+  // 一般用と違って secrets.required は書かない。書くと .dev.vars のうち列挙した名前しか
+  // 読み込まれず、ローカル専用の ADMIN_DEV_EMAIL が渡らなくなるため。
+
   "observability": { "enabled": true }
 }

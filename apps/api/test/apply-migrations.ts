@@ -5,12 +5,26 @@
  */
 import { applyD1Migrations, env } from "cloudflare:test";
 import { beforeEach } from "vitest";
+import { installFetchMock } from "./fetch-mock";
 
 await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 
 // 外部キーで参照している側(子)から先に消す
-const TABLES = ["admin_logs", "comments", "reactions", "post_images", "posts", "sessions", "users"];
+const TABLES = [
+  "ban_signals",
+  "user_traces",
+  "admin_logs",
+  "comments",
+  "reactions",
+  "post_images",
+  "posts",
+  "sessions",
+  "users",
+];
 
 beforeEach(async () => {
+  // 外部への fetch(Turnstile など)を差し替える。テストファイル側の afterEach で
+  // vi.restoreAllMocks() されても、次のテストの前にここで入れ直される
+  installFetchMock();
   await env.DB.batch(TABLES.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });

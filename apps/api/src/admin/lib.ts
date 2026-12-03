@@ -4,7 +4,14 @@ import type { Db } from "../db/client";
 import { adminLogs } from "../db/schema";
 import { newId } from "../lib/id";
 
-export type AdminAction = "ban_user" | "unban_user" | "delete_post" | "delete_comment";
+export type AdminAction =
+  | "ban_user"
+  | "unban_user"
+  | "delete_post"
+  | "delete_comment"
+  /** BAN の目印に一致したため、システムが自動で BAN した(フェーズ7) */
+  | "auto_ban"
+  | "delete_signal";
 
 /**
  * 管理操作のログを INSERT する文を作る。

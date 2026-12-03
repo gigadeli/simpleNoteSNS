@@ -8,9 +8,12 @@
  *   (振り分けは wrangler.jsonc の assets.run_worker_first)
  */
 import { Hono } from "hono";
+import { csrf } from "hono/csrf";
+import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
 import { createDb } from "./db/client";
+import { scheduled } from "./lib/cleanup";
 import { session } from "./middleware/session";
 import { commentsRoute, postCommentsRoute } from "./routes/comments";
 import { healthRoute } from "./routes/health";
@@ -19,12 +22,16 @@ import { meRoute } from "./routes/me";
 import { postsRoute } from "./routes/posts";
 import { reactionsRoute } from "./routes/reactions";
 import { sessionRoute } from "./routes/session";
-import type { AppEnv } from "./types";
+import type { AppEnv, Bindings } from "./types";
 
 const app = new Hono<AppEnv>()
   // ── 全リクエスト共通のミドルウェア ──
   .use(logger())
   .use(secureHeaders())
+  // CSRF 対策(フェーズ7): 別のサイトのページから、利用者の Cookie 付きで書き込みを送らせる攻撃を防ぐ。
+  // フォーム形式(multipart など)の POST に、Origin か Sec-Fetch-Site が同じサイトであることを求める。
+  // JSON の POST は、別のサイトからは CORS の事前確認なしに送れないので、もともと防げている
+  .use("/api/*", csrf())
   // DB クライアントを作って c.set しておく。各ルートは c.get("db") で取り出す
   .use(async (c, next) => {
     c.set("db", createDb(c.env.DB));
@@ -58,6 +65,8 @@ app.notFound((c) => c.json({ error: "not_found" }, 404));
 
 // 想定外のエラー。詳細はログにだけ出し、利用者には返さない
 app.onError((err, c) => {
+  // ミドルウェアが意図して投げた HTTP エラー(csrf() の 403 など)は、そのまま返す
+  if (err instanceof HTTPException) return err.getResponse();
   console.error(err);
   return c.json({ error: "internal_error" }, 500);
 });
@@ -65,4 +74,13 @@ app.onError((err, c) => {
 /** フロントが hc<AppType>() で使う、API 全体の型 */
 export type AppType = typeof routes;
 
-export default app;
+// 注意: Worker のエントリーファイルの名前付き export は、wrangler が「エントリーポイント」
+// (ExportedHandler やクラス)として読み込もうとする。定数などを export すると起動に失敗するので、
+// テストで使う関数や定数は別ファイル(lib/cleanup.ts)に置いている。
+export { app };
+
+// Worker として公開するもの: fetch(リクエスト)と scheduled(定期実行)
+export default {
+  fetch: app.fetch,
+  scheduled,
+} satisfies ExportedHandler<Bindings>;

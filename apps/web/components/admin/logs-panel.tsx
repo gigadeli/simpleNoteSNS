@@ -9,6 +9,8 @@ const ACTION_LABEL: Record<string, string> = {
   unban_user: "BAN を解除",
   delete_post: "投稿を削除",
   delete_comment: "コメントを削除",
+  auto_ban: "自動 BAN（目印に一致）",
+  delete_signal: "BAN の目印を削除",
 };
 
 export function LogsPanel() {
@@ -38,7 +40,7 @@ export function LogsPanel() {
             {rows.map((l) => (
               <tr key={l.id} className="border-t border-neutral-100">
                 <td className="p-2 text-xs">{formatDate(l.createdAt)}</td>
-                <td className="p-2">{l.adminEmail}</td>
+                <td className="p-2">{l.adminEmail === "system" ? "（自動）" : l.adminEmail}</td>
                 <td className="p-2">{ACTION_LABEL[l.action] ?? l.action}</td>
                 <td className="p-2 font-mono text-xs">{l.targetId}</td>
               </tr>

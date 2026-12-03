@@ -6,7 +6,7 @@
  * - useMutation: 投稿・削除などの更新。成功・失敗時にキャッシュを書き換えられる
  * キャッシュは queryKey(ここでは ["timeline"])で識別する。
  */
-import type { Post, TimelineResponse } from "@app/shared";
+import { type Post, type TimelineResponse, TURNSTILE_HEADER } from "@app/shared";
 import {
   type InfiniteData,
   type QueryClient,
@@ -17,6 +17,7 @@ import {
 import { api } from "./api";
 import { parseResponse } from "./fetcher";
 import type { ResizedImage } from "./image-resize";
+import { getTurnstileToken } from "./turnstile";
 
 export const timelineKey = ["timeline"] as const;
 export type TimelineCache = InfiniteData<TimelineResponse, string | undefined>;
@@ -69,15 +70,19 @@ export function useCreatePost() {
   const queryClient = useQueryClient();
   return useMutation({
     // multipart/form-data で送る。hc は form の値が配列なら、同じキーで1件ずつ append してくれる
-    mutationFn: (input: { body: string; images: ResizedImage[] }) =>
+    // 投稿の前に Turnstile のトークンを取る(フェーズ7)
+    mutationFn: async (input: { body: string; images: ResizedImage[] }) =>
       parseResponse(
-        api.api.posts.$post({
-          form: {
-            body: input.body,
-            "images[]": input.images.map((img) => img.file),
-            "dims[]": input.images.map((img) => `${img.width}x${img.height}`),
+        api.api.posts.$post(
+          {
+            form: {
+              body: input.body,
+              "images[]": input.images.map((img) => img.file),
+              "dims[]": input.images.map((img) => `${img.width}x${img.height}`),
+            },
           },
-        }),
+          { headers: { [TURNSTILE_HEADER]: await getTurnstileToken("post") } },
+        ),
       ),
     // 成功したら、再取得せずにキャッシュの先頭へ直接差し込む(リクエストを1回節約できる)
     onSuccess: (post) => {

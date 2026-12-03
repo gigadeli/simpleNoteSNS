@@ -40,5 +40,29 @@
     }
   ],
 
+  // ── レート制限(フェーズ7) ──
+  // コードからは env.RL_POST.limit({ key }) で使う。period は 10 か 60(秒)だけ。
+  // 数え方は Cloudflare の拠点(データセンター)ごとで、おおよその値(厳密ではない)。
+  // namespace_id はアカウント内で一意な数字。同じ番号のバインディングは数を共有する
+  "ratelimits": [
+    // ユーザーの作成: 同じ IP から 1分に5人まで
+    { "name": "RL_SIGNUP", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+    // 投稿: 1人 1分に5件まで
+    { "name": "RL_POST", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
+    // コメント: 1人 1分に10件まで
+    { "name": "RL_COMMENT", "namespace_id": "1003", "simple": { "limit": 10, "period": 60 } },
+    // リアクション: 1人 1分に60回まで(付け外しを連打しても困らない程度)
+    { "name": "RL_REACTION", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } }
+  ],
+
+  // ── Secret(フェーズ7) ──
+  // 値はここに書かない。本番は `wrangler secret put 名前`、ローカルは .dev.vars に書く。
+  // ここに名前を並べると、`wrangler types` が Env に型を足し、足りないときに警告してくれる
+  "secrets": { "required": ["TRACE_SECRET", "TURNSTILE_SECRET_KEY"] },
+
+  // ── 定期実行(フェーズ7) ──
+  // 毎日 18:00 UTC(日本時間 3:00)に scheduled() を呼ぶ。古い痕跡と期限切れの目印を消す
+  "triggers": { "crons": ["0 18 * * *"] },
+
   "observability": { "enabled": true }
 }

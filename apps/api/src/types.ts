@@ -9,8 +9,15 @@ import type { users } from "./db/schema";
 /** DB の users テーブルの1行(Drizzle がスキーマから型を作る) */
 export type UserRow = typeof users.$inferSelect;
 
+/**
+ * Worker のバインディングと設定値。
+ * Env は `wrangler types` が wrangler.jsonc から生成する
+ * (D1・R2・レート制限、secrets.required に書いた Secret の名前)。
+ */
+export type Bindings = Env;
+
 export type AppEnv = {
-  Bindings: Env; // Env は `wrangler types` が wrangler.jsonc から生成する
+  Bindings: Bindings;
   Variables: {
     db: Db;
     /** session ミドルウェアが入れる。ログインしていなければ null */

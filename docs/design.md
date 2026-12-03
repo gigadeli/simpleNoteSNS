@@ -214,6 +214,26 @@ CREATE TABLE admin_logs (
   target_id   TEXT NOT NULL,
   created_at  INTEGER NOT NULL
 );
+
+-- 利用者の痕跡（フェーズ7）。BAN した人の作り直しを見分けるため。
+-- 同じ環境なら1行にまとめ、last_seen_at と hits を更新する。最長90日で削除（BAN 中の人の分は残す）
+CREATE TABLE user_traces (
+  id, user_id, trace_key,                     -- (user_id, trace_key) で UNIQUE
+  ip_hash, ip_net_hash, ip_masked,            -- IP は HMAC-SHA256 で保存。表示用は末尾を伏せる
+  country, asn, as_org,                       -- request.cf から
+  user_agent, accept_language,
+  device_id,                                  -- localStorage のランダムな UUID
+  fp_hash, client,                            -- ブラウザ指紋のハッシュと、その元の情報（JSON）
+  first_seen_at, last_seen_at, hits
+);
+
+-- BAN の目印（フェーズ7）。BAN したユーザーの痕跡から作る
+CREATE TABLE ban_signals (
+  id, kind,                                   -- device | ip | fp | ip_net
+  value, source_user_id, created_by, created_at,
+  expires_at                                  -- ip / ip_net は7日、fp は180日、device は無期限
+);
+-- users に flag_reason を追加（"auto_ban:device:Ringo1247"、"suspect:fp:Ringo1247" など）
 ```
 
 **集計値（非正規化）の更新**: リアクションの追加・削除、コメントの追加・削除のたびに、`posts.reaction_counts` / `comment_count` の更新を同じ `db.batch()` に入れる（D1 の batch はトランザクションとして実行される）。
@@ -257,7 +277,8 @@ CREATE TABLE admin_logs (
 
 ```
 secureHeaders → logger → session（Cookie → user を context に入れる）
-  → rateLimit（書き込み系のみ） → banCheck（書き込み系のみ） → ルート
+  → csrf（/api/*）
+書き込み系: requireUser → rateLimit → Turnstile（ユーザー作成・投稿） → traceUser（痕跡の記録と BAN の照合） → requireActiveUser → 入力チェック → ルート
 管理用 Worker の /api/admin/* : requireAdmin（Cf-Access-Jwt-Assertion ヘッダーを検証） → ルート
 ```
 
@@ -297,7 +318,7 @@ sequenceDiagram
   B->>W: GET /api/me
   W-->>B: 401（Cookieなし）
   B->>B: Turnstile（ほとんどの場合は画面に出ない）
-  B->>W: POST /api/session {turnstileToken}
+  B->>W: POST /api/session（X-Turnstile-Token ヘッダー）
   W->>W: Turnstile を検証
   W->>W: 名前を生成（単語リスト × 0000〜9999）
   W->>D: INSERT users（UNIQUE違反なら最大5回作り直す）
@@ -382,7 +403,23 @@ sequenceDiagram
 | 大量のユーザー作成 | `/api/session` に IP 単位のレート制限をかける                                                                   |
 | 不正な画像         | サイズの上限、マジックバイトの確認、`Content-Type` を固定して配信、`X-Content-Type-Options: nosniff`            |
 | 管理画面への侵入   | Cloudflare Access に加え、Worker 側でも JWT を検証する（`aud` と署名鍵を確認）                                  |
-| BAN逃れ            | 完全には防げない（匿名サービスのため）。レート制限と Turnstile で手間を増やす                                   |
+| BAN逃れ            | 完全には防げない（匿名サービスのため）。レート制限と Turnstile で手間を増やし、さらに痕跡（IP・端末 ID・ブラウザ指紋）を記録して、BAN した人の作り直しを見分ける（9.1） |
+
+### 9.1 BAN 逃れの見分け方（フェーズ7）
+
+- 書き込み（ユーザー作成・投稿・コメント）のたびに、IP（HMAC で保存）・端末 ID（localStorage）・ブラウザ指紋を `user_traces` に記録する。
+- 管理者が BAN するときに、そのユーザーの痕跡から「目印」（`ban_signals`）を作れる。
+- 以降の書き込みが目印に一致したら：
+
+| 目印 | 扱い |
+| ---- | ---- |
+| 端末 ID | 自動で BAN |
+| IP（7日） | 目印より後に作られたアカウントは自動で BAN、前からいる人は要確認 |
+| 指紋（180日） | 要確認の印だけ（同じ機種の別人がありうる） |
+| IP の範囲（7日） | 要確認の印だけ |
+
+- 管理画面で、痕跡と「痕跡が重なる別のアカウント」を一覧できる。IP アドレスでも検索できる。
+- 記録していることは画面の下に表示している。痕跡は最長90日で消す（Cron Triggers）。
 
 ---
 
@@ -405,11 +442,11 @@ simpleNoteSNS/
 │     │  ├─ index.ts          # 公開用 Worker
 │     │  ├─ admin/            # 管理用 Worker（index.ts, access.ts, routes/）
 │     │  ├─ routes/{session,posts,comments,reactions,images}.ts
-│     │  ├─ middleware/{session,rateLimit}.ts
+│     │  ├─ middleware/{session,rate-limit,turnstile,trace}.ts
 │     │  ├─ db/schema.ts      # Drizzle のスキーマ
-│     │  └─ lib/{names,ulid,graphemes,turnstile}.ts
+│     │  └─ lib/{names,id,trace,ban-signals,cleanup,...}.ts
 │     ├─ migrations/          # drizzle-kit で生成
-│     ├─ wrangler.jsonc       # D1 / R2 / assets(../web/out) / ratelimit
+│     ├─ wrangler.jsonc       # D1 / R2 / assets(../web/out) / ratelimits / crons / secrets
 │     └─ wrangler.admin.jsonc # 管理用 Worker（同じ D1 / R2 / assets）
 ├─ packages/
 │  └─ shared/                 # Zod スキーマ、定数（絵文字、最大文字数）

@@ -14,7 +14,10 @@ import { type ImageType, imageKey, sniffImageType } from "../lib/image";
 import { createPostFormSchema } from "../lib/post-form";
 import { deletePostImagesLater } from "../lib/posts";
 import { validate } from "../lib/validator";
+import { rateLimit, userKey } from "../middleware/rate-limit";
 import { requireActiveUser, requireUser } from "../middleware/session";
+import { traceUser } from "../middleware/trace";
+import { requireTurnstile } from "../middleware/turnstile";
 import type { AppEnv } from "../types";
 
 export const postsRoute = new Hono<AppEnv>()
@@ -67,81 +70,93 @@ export const postsRoute = new Hono<AppEnv>()
   })
 
   // ── 投稿する(multipart/form-data) ──
-  .post("/", requireActiveUser, validate("form", createPostFormSchema), async (c) => {
-    // ここに来た時点で、本文は trim 済み・200文字以内、画像は2枚以内・1枚1MB以内が保証されている
-    const { body, "images[]": files, "dims[]": dims } = c.req.valid("form");
-    const user = c.get("user");
+  // ミドルウェアの順番(フェーズ7):
+  //   ログイン確認 → レート制限 → Turnstile → 痕跡の記録と BAN の照合 → BAN の確認 → 入力チェック
+  //   軽いものを先に置き、無駄な処理(外部 API の呼び出しや DB への書き込み)を減らす
+  .post(
+    "/",
+    requireUser,
+    rateLimit("RL_POST", userKey),
+    requireTurnstile("post"),
+    traceUser,
+    requireActiveUser,
+    validate("form", createPostFormSchema),
+    async (c) => {
+      // ここに来た時点で、本文は trim 済み・200文字以内、画像は2枚以内・1枚1MB以内が保証されている
+      const { body, "images[]": files, "dims[]": dims } = c.req.valid("form");
+      const user = c.get("user");
 
-    // 1. ファイルの中身を確かめる(マジックバイト)
-    const types: ImageType[] = [];
-    for (const file of files) {
-      const type = await sniffImageType(file);
-      if (!type) return c.json({ error: "unsupported_image" as const }, 400);
-      types.push(type);
-    }
-
-    const now = new Date();
-    const postId = newId();
-    const images = files.map((file, i) => {
-      const id = newId();
-      const type = types[i] as ImageType;
-      const dim = dims[i] ?? { width: 1, height: 1 };
-      return {
-        file,
-        type,
-        row: {
-          id,
-          postId,
-          r2Key: imageKey(postId, id, type.ext),
-          width: dim.width,
-          height: dim.height,
-          position: i,
-        },
-      };
-    });
-
-    // 2. 先に R2 へ画像を保存する
-    await Promise.all(
-      images.map(async ({ file, type, row }) =>
-        c.env.IMAGES.put(row.r2Key, await file.arrayBuffer(), {
-          httpMetadata: { contentType: type.contentType },
-        }),
-      ),
-    );
-
-    // 3. D1 に投稿と画像の行を入れる。失敗したら、R2 に置いた画像を消す。
-    //    (R2 と D1 をまたぐトランザクションはないので、失敗時の後始末を自分で書く)
-    const db = c.get("db");
-    try {
-      const insertPost = db
-        .insert(posts)
-        .values({ id: postId, userId: user.id, body, createdAt: now });
-      if (images.length > 0) {
-        await db.batch([insertPost, db.insert(postImages).values(images.map((img) => img.row))]);
-      } else {
-        await insertPost;
+      // 1. ファイルの中身を確かめる(マジックバイト)
+      const types: ImageType[] = [];
+      for (const file of files) {
+        const type = await sniffImageType(file);
+        if (!type) return c.json({ error: "unsupported_image" as const }, 400);
+        types.push(type);
       }
-    } catch (err) {
-      await c.env.IMAGES.delete(images.map((img) => img.row.r2Key));
-      throw err;
-    }
 
-    const created: Post = {
-      id: postId,
-      body,
-      author: { id: user.id, name: user.name },
-      images: images.map(({ row }) => ({
-        url: `/img/${row.r2Key}`,
-        width: row.width,
-        height: row.height,
-      })),
-      reactionCounts: {},
-      myReactions: [],
-      commentCount: 0,
-      createdAt: now.getTime(),
-    };
-    return c.json(created, 201);
-  })
+      const now = new Date();
+      const postId = newId();
+      const images = files.map((file, i) => {
+        const id = newId();
+        const type = types[i] as ImageType;
+        const dim = dims[i] ?? { width: 1, height: 1 };
+        return {
+          file,
+          type,
+          row: {
+            id,
+            postId,
+            r2Key: imageKey(postId, id, type.ext),
+            width: dim.width,
+            height: dim.height,
+            position: i,
+          },
+        };
+      });
+
+      // 2. 先に R2 へ画像を保存する
+      await Promise.all(
+        images.map(async ({ file, type, row }) =>
+          c.env.IMAGES.put(row.r2Key, await file.arrayBuffer(), {
+            httpMetadata: { contentType: type.contentType },
+          }),
+        ),
+      );
+
+      // 3. D1 に投稿と画像の行を入れる。失敗したら、R2 に置いた画像を消す。
+      //    (R2 と D1 をまたぐトランザクションはないので、失敗時の後始末を自分で書く)
+      const db = c.get("db");
+      try {
+        const insertPost = db
+          .insert(posts)
+          .values({ id: postId, userId: user.id, body, createdAt: now });
+        if (images.length > 0) {
+          await db.batch([insertPost, db.insert(postImages).values(images.map((img) => img.row))]);
+        } else {
+          await insertPost;
+        }
+      } catch (err) {
+        await c.env.IMAGES.delete(images.map((img) => img.row.r2Key));
+        throw err;
+      }
+
+      const created: Post = {
+        id: postId,
+        body,
+        author: { id: user.id, name: user.name },
+        images: images.map(({ row }) => ({
+          url: `/img/${row.r2Key}`,
+          width: row.width,
+          height: row.height,
+        })),
+        reactionCounts: {},
+        myReactions: [],
+        commentCount: 0,
+        createdAt: now.getTime(),
+      };
+      return c.json(created, 201);
+    },
+  )
 
   // ── 自分の投稿を削除する ──
   .delete("/:id", requireUser, async (c) => {

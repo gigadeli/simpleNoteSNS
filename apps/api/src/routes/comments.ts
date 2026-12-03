@@ -22,7 +22,9 @@ import { comments, users } from "../db/schema";
 import { newId } from "../lib/id";
 import { postExists, recountComments } from "../lib/posts";
 import { validate } from "../lib/validator";
+import { rateLimit, userKey } from "../middleware/rate-limit";
 import { requireActiveUser, requireUser } from "../middleware/session";
+import { traceUser } from "../middleware/trace";
 import type { AppEnv } from "../types";
 
 const postIdParam = z.object({ id: z.string() });
@@ -60,6 +62,9 @@ export const postCommentsRoute = new Hono<AppEnv>()
 
   .post(
     "/",
+    requireUser,
+    rateLimit("RL_COMMENT", userKey),
+    traceUser,
     requireActiveUser,
     validate("param", postIdParam),
     validate("json", createCommentSchema),

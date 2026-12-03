@@ -16,6 +16,7 @@ import type { Db } from "../db/client";
 import { posts, reactions } from "../db/schema";
 import { postExists } from "../lib/posts";
 import { validate } from "../lib/validator";
+import { rateLimit, userKey } from "../middleware/rate-limit";
 import { requireActiveUser } from "../middleware/session";
 import type { AppEnv } from "../types";
 
@@ -48,53 +49,65 @@ function selectMyReactions(db: Db, postId: string, userId: string) {
 }
 
 export const reactionsRoute = new Hono<AppEnv>()
-  .put("/:emoji", requireActiveUser, validate("param", reactionParamSchema), async (c) => {
-    const { id: postId, emoji } = c.req.valid("param");
-    const user = c.get("user");
-    const db = c.get("db");
-    if (!(await postExists(db, postId))) return c.json({ error: "not_found" as const }, 404);
+  .put(
+    "/:emoji",
+    requireActiveUser,
+    rateLimit("RL_REACTION", userKey),
+    validate("param", reactionParamSchema),
+    async (c) => {
+      const { id: postId, emoji } = c.req.valid("param");
+      const user = c.get("user");
+      const db = c.get("db");
+      if (!(await postExists(db, postId))) return c.json({ error: "not_found" as const }, 404);
 
-    // 3つの文を1回の通信で、トランザクションとして実行する
-    const [, updated, mine] = await db.batch([
-      // 複合主キー (post_id, user_id, emoji) が重複したら何もしない = 2回押しても1つのまま
-      db
-        .insert(reactions)
-        .values({ postId, userId: user.id, emoji, createdAt: new Date() })
-        .onConflictDoNothing(),
-      recountReaction(db, postId, emoji),
-      selectMyReactions(db, postId, user.id),
-    ]);
+      // 3つの文を1回の通信で、トランザクションとして実行する
+      const [, updated, mine] = await db.batch([
+        // 複合主キー (post_id, user_id, emoji) が重複したら何もしない = 2回押しても1つのまま
+        db
+          .insert(reactions)
+          .values({ postId, userId: user.id, emoji, createdAt: new Date() })
+          .onConflictDoNothing(),
+        recountReaction(db, postId, emoji),
+        selectMyReactions(db, postId, user.id),
+      ]);
 
-    const body: ReactionState = {
-      reactionCounts: updated[0]?.reactionCounts ?? {},
-      myReactions: mine.map((r) => r.emoji),
-    };
-    return c.json(body, 200);
-  })
+      const body: ReactionState = {
+        reactionCounts: updated[0]?.reactionCounts ?? {},
+        myReactions: mine.map((r) => r.emoji),
+      };
+      return c.json(body, 200);
+    },
+  )
 
-  .delete("/:emoji", requireActiveUser, validate("param", reactionParamSchema), async (c) => {
-    const { id: postId, emoji } = c.req.valid("param");
-    const user = c.get("user");
-    const db = c.get("db");
-    if (!(await postExists(db, postId))) return c.json({ error: "not_found" as const }, 404);
+  .delete(
+    "/:emoji",
+    requireActiveUser,
+    rateLimit("RL_REACTION", userKey),
+    validate("param", reactionParamSchema),
+    async (c) => {
+      const { id: postId, emoji } = c.req.valid("param");
+      const user = c.get("user");
+      const db = c.get("db");
+      if (!(await postExists(db, postId))) return c.json({ error: "not_found" as const }, 404);
 
-    const [, updated, mine] = await db.batch([
-      db
-        .delete(reactions)
-        .where(
-          and(
-            eq(reactions.postId, postId),
-            eq(reactions.userId, user.id),
-            eq(reactions.emoji, emoji),
+      const [, updated, mine] = await db.batch([
+        db
+          .delete(reactions)
+          .where(
+            and(
+              eq(reactions.postId, postId),
+              eq(reactions.userId, user.id),
+              eq(reactions.emoji, emoji),
+            ),
           ),
-        ),
-      recountReaction(db, postId, emoji),
-      selectMyReactions(db, postId, user.id),
-    ]);
+        recountReaction(db, postId, emoji),
+        selectMyReactions(db, postId, user.id),
+      ]);
 
-    const body: ReactionState = {
-      reactionCounts: updated[0]?.reactionCounts ?? {},
-      myReactions: mine.map((r) => r.emoji),
-    };
-    return c.json(body, 200);
-  });
+      const body: ReactionState = {
+        reactionCounts: updated[0]?.reactionCounts ?? {},
+        myReactions: mine.map((r) => r.emoji),
+      };
+      return c.json(body, 200);
+    },
+  );

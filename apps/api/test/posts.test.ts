@@ -62,8 +62,9 @@ describe("GET /api/posts", () => {
   });
 
   it("カーソルで続きを取得でき、最後のページは nextCursor が null", async () => {
-    const { cookie } = await signUp();
-    for (let i = 1; i <= 25; i++) await createPost(cookie, `投稿${i}`);
+    // 投稿は1人 1分に5件までなので、5人で分けて投稿する
+    const authors = await Promise.all([1, 2, 3, 4, 5].map(() => signUp()));
+    for (let i = 1; i <= 25; i++) await createPost(authors[i % 5]!.cookie, `投稿${i}`);
 
     const page1 = await timeline("?limit=20");
     expect(page1.items).toHaveLength(20);

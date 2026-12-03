@@ -4,6 +4,7 @@ import { sign } from "hono/jwt";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearJwksCache } from "../src/admin/access";
 import adminApp from "../src/admin/index";
+import { fetchRoutes } from "./fetch-mock";
 import { fakeImage, postForm, postJson, request, signUp } from "./helpers";
 
 const TEAM = "https://myteam.cloudflareaccess.com";
@@ -17,8 +18,8 @@ async function adminRequest(
   origin = "http://localhost",
 ) {
   const ctx = createExecutionContext();
-  // 注意: テストの env には .dev.vars の値(ADMIN_DEV_EMAIL)も読み込まれている。
-  // いったん消してから、テストごとに指定した値だけを入れる
+  // 注意: テストの env には .dev.vars の値が読み込まれることがある(フェーズ6で ADMIN_DEV_EMAIL が
+  // 入っていて、JWT のテストが素通りした)。いったん消してから、テストごとに指定した値だけを入れる
   const testEnv = { ...env, ADMIN_DEV_EMAIL: undefined, ...vars };
   const res = await adminApp.request(`${origin}${path}`, init, testEnv, ctx);
   await waitOnExecutionContext(ctx);
@@ -51,11 +52,8 @@ describe("requireAdmin(Cloudflare Access の JWT 検証)", () => {
     const privateJwk = { ...(await crypto.subtle.exportKey("jwk", pair.privateKey)), ...meta };
     const publicJwk = { ...(await crypto.subtle.exportKey("jwk", pair.publicKey)), ...meta };
 
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      const url = input instanceof Request ? input.url : String(input);
-      if (url === `${TEAM}/cdn-cgi/access/certs`) return Response.json({ keys: [publicJwk] });
-      throw new Error(`unexpected fetch: ${url}`);
-    });
+    const fetchSpy = vi.fn(() => Response.json({ keys: [publicJwk] }));
+    fetchRoutes.set(`${TEAM}/cdn-cgi/access/certs`, fetchSpy);
 
     const now = Math.floor(Date.now() / 1000);
     const token = (claims: Record<string, unknown> = {}, key: object = privateJwk) =>

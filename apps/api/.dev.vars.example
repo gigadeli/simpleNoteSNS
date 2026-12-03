@@ -1,4 +1,12 @@
 # ローカル開発用の環境変数。このファイルを .dev.vars にコピーして使う(.dev.vars は Git に入れない)。
-# 管理者用 Worker(dev:admin)で、Access なしに管理 API を使うためのメールアドレス。
-# localhost からのアクセスのときだけ有効になる。
+# 一般用 Worker(wrangler.jsonc)は secrets.required に書いた名前だけを読み込む。
+# 管理者用 Worker(wrangler.admin.jsonc)はすべて読み込む。
+
+# 管理者用 Worker で、Access なしに管理 API を使うためのメールアドレス。
+# localhost からのアクセスのときだけ有効になる(一般用 Worker には渡らない)。
 ADMIN_DEV_EMAIL=dev@localhost
+
+# IP アドレスを HMAC でハッシュ化する秘密鍵(フェーズ7)。本番は `wrangler secret put TRACE_SECRET` で別の値を入れる
+TRACE_SECRET=local-dev-trace-secret
+# Turnstile のテスト用シークレットキー(必ず成功する)。本番はダッシュボードで作ったウィジェットのキー
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA

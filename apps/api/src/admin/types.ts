@@ -8,8 +8,9 @@
  * 管理者用の設定値はここで手で型を足している。
  */
 import type { Db } from "../db/client";
+import type { Bindings } from "../types";
 
-export type AdminBindings = Env & {
+export type AdminBindings = Bindings & {
   /** Access のチームドメイン(例: https://myteam.cloudflareaccess.com)。JWT の iss と一致する */
   ACCESS_TEAM_DOMAIN?: string;
   /** Access アプリケーションの AUD タグ。JWT の aud に含まれる */

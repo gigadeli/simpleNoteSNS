@@ -16,6 +16,7 @@ import { imagesRoute } from "../routes/images";
 import { requireAdmin } from "./access";
 import { logsRoute } from "./routes/logs";
 import { adminCommentsRoute, adminPostsRoute } from "./routes/posts";
+import { signalsRoute } from "./routes/signals";
 import { statsRoute } from "./routes/stats";
 import { usersRoute } from "./routes/users";
 import type { AdminEnv } from "./types";
@@ -41,7 +42,8 @@ const routes = app
   .route("/users", usersRoute)
   .route("/posts", adminPostsRoute)
   .route("/comments", adminCommentsRoute)
-  .route("/logs", logsRoute);
+  .route("/logs", logsRoute)
+  .route("/signals", signalsRoute);
 
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 app.onError((err, c) => {

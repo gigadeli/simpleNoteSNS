@@ -49,8 +49,9 @@ describe("POST /api/posts/:id/comments", () => {
 describe("GET /api/posts/:id/comments", () => {
   it("古い順に並び、カーソルで続きを取れる", async () => {
     const { post } = await newPost();
-    const me = await signUp();
-    for (let i = 1; i <= 25; i++) await comment(post.id, `コメント${i}`, me.cookie);
+    // コメントは1人 1分に10件までなので、3人で分けて書く
+    const authors = await Promise.all([1, 2, 3].map(() => signUp()));
+    for (let i = 1; i <= 25; i++) await comment(post.id, `コメント${i}`, authors[i % 3]!.cookie);
 
     const page1 = await list(post.id);
     expect(page1.items).toHaveLength(20);

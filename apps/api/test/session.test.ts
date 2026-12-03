@@ -2,11 +2,18 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { isUniqueViolation } from "../src/lib/db-errors";
 import { generateUserName } from "../src/lib/names";
-import { cookieFrom, request } from "./helpers";
+import { cookieFrom, randomIp, request, TURNSTILE } from "./helpers";
+
+/** ユーザーを作るリクエスト(Turnstile のトークンと、テストごとに違う IP を付ける) */
+const createSession = (headers: Record<string, string> = {}) =>
+  request("/api/session", {
+    method: "POST",
+    headers: { "cf-connecting-ip": randomIp(), ...TURNSTILE, ...headers },
+  });
 
 describe("POST /api/session", () => {
   it("Cookie がなければユーザーを作り、セッション Cookie を発行する", async () => {
-    const res = await request("/api/session", { method: "POST" });
+    const res = await createSession();
     expect(res.status).toBe(201);
 
     const body = await res.json<{ user: { name: string }; created: boolean }>();
@@ -22,7 +29,7 @@ describe("POST /api/session", () => {
   });
 
   it("DB にはトークンそのものではなくハッシュが保存される", async () => {
-    const res = await request("/api/session", { method: "POST" });
+    const res = await createSession();
     const token = cookieFrom(res).split("=")[1]!;
 
     const row = await env.DB.prepare("SELECT token_hash FROM sessions").first<{
@@ -33,7 +40,7 @@ describe("POST /api/session", () => {
   });
 
   it("有効な Cookie があれば、新しく作らず同じユーザーを返す(冪等)", async () => {
-    const first = await request("/api/session", { method: "POST" });
+    const first = await createSession();
     const cookie = cookieFrom(first);
     const { user } = await first.json<{ user: { id: string } }>();
 
@@ -48,10 +55,7 @@ describe("POST /api/session", () => {
   });
 
   it("でたらめな Cookie は無視して、新しいユーザーを作る", async () => {
-    const res = await request("/api/session", {
-      method: "POST",
-      headers: { cookie: "__Host-sid=invalid-token" },
-    });
+    const res = await createSession({ cookie: "__Host-sid=invalid-token" });
     expect(res.status).toBe(201);
   });
 });
@@ -63,7 +67,7 @@ describe("GET /api/me", () => {
   });
 
   it("セッションがあれば自分の情報を返す", async () => {
-    const created = await request("/api/session", { method: "POST" });
+    const created = await createSession();
     const cookie = cookieFrom(created);
     const { user } = await created.json<{ user: { id: string; name: string } }>();
 
@@ -74,7 +78,7 @@ describe("GET /api/me", () => {
   });
 
   it("期限切れのセッションは無効", async () => {
-    const created = await request("/api/session", { method: "POST" });
+    const created = await createSession();
     const cookie = cookieFrom(created);
     await env.DB.prepare("UPDATE sessions SET expires_at = ?")
       .bind(Date.now() - 1)

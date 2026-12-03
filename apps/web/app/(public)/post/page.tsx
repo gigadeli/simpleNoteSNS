@@ -9,7 +9,7 @@ import { countGraphemes, MAX_IMAGES_PER_POST, MAX_POST_LENGTH } from "@app/share
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { errorCode } from "@/lib/fetcher";
+import { errorMessage } from "@/lib/fetcher";
 import { type ResizedImage, resizeImage } from "@/lib/image-resize";
 import { useCreatePost } from "@/lib/posts";
 
@@ -156,11 +156,7 @@ export default function PostPage() {
 
         {imageError && <p className="mt-2 text-sm text-red-600">{imageError}</p>}
         {createPost.error && (
-          <p className="mt-2 text-sm text-red-600">
-            {errorCode(createPost.error) === "banned"
-              ? "このアカウントは投稿できません"
-              : "投稿に失敗しました。時間をおいて再度お試しください"}
-          </p>
+          <p className="mt-2 text-sm text-red-600">{errorMessage(createPost.error, "投稿")}</p>
         )}
       </form>
     </main>
