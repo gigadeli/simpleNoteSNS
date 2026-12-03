@@ -5,6 +5,9 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts"
+    },
+    "./admin": {
+      "types": "./dist/admin/index.d.ts"
     }
   },
   "scripts": {
@@ -16,7 +19,9 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
     "typecheck": "tsc -p . && tsc -p test",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:admin": "wrangler dev -c wrangler.admin.jsonc --port 8788",
+    "deploy:admin": "wrangler deploy -c wrangler.admin.jsonc"
   },
   "dependencies": {
     "@app/shared": "workspace:*",

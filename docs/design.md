@@ -40,7 +40,7 @@
 | UI             | **Tailwind CSS v4** + **shadcn/ui**                      | 2026年の定番。必要なコンポーネントだけ取り込める                          |
 | 画像保存       | **Cloudflare R2**                                        | 10GBまで無料、転送量は無料                                                |
 | Bot対策        | **Cloudflare Turnstile**                                 | 無料のCAPTCHA。ユーザー作成時と投稿時に確認する                           |
-| 管理者認証     | **Cloudflare Access**（Zero Trust Free：50ユーザーまで） | `/admin` を自前のログイン処理なしで守れる。workers.dev でも有効にできる   |
+| 管理者認証     | **Cloudflare Access**（Zero Trust Free：50ユーザーまで） | 管理用の Worker を丸ごと保護し、自前のログイン処理なしで守れる（フェーズ6で変更：3.3） |
 | レート制限     | Workers Rate Limiting binding                            | 連続投稿・スパムを防ぐ                                                    |
 | ID             | **ULID**                                                 | 時刻順に並ぶのでカーソルページングに使える                                |
 | モノレポ       | **pnpm workspaces**                                      | web / api / shared の3パッケージ                                          |
@@ -62,11 +62,15 @@ flowchart LR
   W --> D1[(D1)]
   W --> R2[(R2 画像)]
   W -->|検証| T[Turnstile]
-  CA[Cloudflare Access] -.->|/admin*, /api/admin/* を保護| W
+  B -->|/admin , /api/admin/*| AW[管理用 Worker]
+  AW --> D1
+  AW --> R2
+  CA[Cloudflare Access] -.->|Worker 全体を保護| AW
 ```
 
 - Next.js を `output: "export"` で静的ファイルとしてビルドし、Hono の Worker に **Static Assets** として同梱する。
 - `wrangler.jsonc` の `assets.run_worker_first: ["/api/*", "/img/*"]` で、API と画像のリクエストだけ Worker を通す。
+- 管理画面は**別の Worker**（`simple-note-sns-admin`）で配信する（3.3）。
 
 **この構成にする理由**
 
@@ -93,6 +97,20 @@ flowchart LR
 
 将来ドメインを買って Workers Paid（月5ドル）に移るなら、B に移行しやすいようにフロントは `fetch` を TanStack Query に閉じ込めておく。B に移る場合は「Next.js（OpenNext）の Worker と Hono の Worker を Service Binding でつなぐ構成」にし、`/` と `/p/[id]` だけ SSR にする。
 
+### 3.3 管理画面は別の Worker にする（フェーズ6で決定）
+
+| | 公開用 Worker `simple-note-sns` | 管理用 Worker `simple-note-sns-admin` |
+|---|---|---|
+| エントリ | `src/index.ts` | `src/admin/index.ts` |
+| 設定 | `wrangler.jsonc` | `wrangler.admin.jsonc` |
+| 静的ファイル | `apps/web/out`（同じもの） | `apps/web/out`（同じもの） |
+| D1 / R2 | 同じデータベース・バケット | 同じデータベース・バケット |
+| `/admin`、`/api/admin/*` | 404 | 管理画面・管理 API |
+| Access | なし | **Worker 全体を保護** |
+
+- Access を Worker 単位でかけると、管理用の URL には Access のログインを通らないと**一切**届かない。パスの書き間違いで穴が空く心配がない。
+- 同じコード（`imagesRoute` など）と同じ D1・R2 を共有するので、作る手間はほとんど増えない。
+
 ---
 
 ## 4. 無料枠の制約と対策
@@ -117,7 +135,7 @@ flowchart LR
 - 無料枠を超えると自動で請求され、上限で止める機能はない。そのため次の対策をとる：
   1. **使用量の通知**：Billing → Notifications で、使用量に応じた通知を設定する（R2 の容量と操作回数）。
   2. **アップロードを抑える**：画像はブラウザで約500KB以下に圧縮する。Worker 側で1枚1MBを上限にする。投稿にはレート制限と Turnstile をかける。
-  3. **読み取りを抑える**：`/img/*` に immutable の `Cache-Control` を付けてブラウザにキャッシュさせる。ETag による 304 応答にも対応する。（Worker 内の Cache API は `*.workers.dev` では効かないとされているため、今は使わない。デプロイ時に確認し、独自ドメインに移ったら改めて検討する）
+  3. **読み取りを抑える**：`/img/*` に immutable の `Cache-Control` を付けてブラウザにキャッシュさせる。ETag による 304 応答にも対応する。（Worker 内の Cache API は、公式ドキュメントでは「独自ドメインで動作する」とだけ書かれていて、`*.workers.dev` での動作ははっきり書かれていない。また Access で保護した Worker では使えない。そのため今は使わず、独自ドメインに移ったら改めて検討する）
   4. **バケットは非公開にする**：`r2.dev` の公開アクセスは有効にしない。配信は Worker 経由だけにする。
   5. **削除した投稿の画像は R2 からも消す**：管理者による削除・本人による削除のどちらでも消す。
 
@@ -222,7 +240,7 @@ CREATE TABLE admin_logs (
 | DELETE   | `/api/comments/:id`               | 自分のコメントを削除                                                                |
 | GET      | `/img/:key`                       | R2 から画像を配信（immutable キャッシュ）                                           |
 
-### 管理者向け（Cloudflare Access で保護）
+### 管理者向け（管理用 Worker。Worker 全体を Cloudflare Access で保護）
 
 | メソッド | パス                                  | 内容                               |
 | -------- | ------------------------------------- | ---------------------------------- |
@@ -232,13 +250,15 @@ CREATE TABLE admin_logs (
 | GET      | `/api/admin/posts?q=&userId=&cursor=` | 投稿の検索・一覧（削除済みを含む） |
 | DELETE   | `/api/admin/posts/:id`                | 投稿を削除（R2の画像も削除）       |
 | DELETE   | `/api/admin/comments/:id`             | コメントを削除                     |
+| GET      | `/api/admin/posts/:id/comments`       | 投稿のコメント一覧（削除済みを含む） |
+| GET      | `/api/admin/logs?cursor=`             | 操作ログ                           |
 
 ### ミドルウェアの順番
 
 ```
 secureHeaders → logger → session（Cookie → user を context に入れる）
   → rateLimit（書き込み系のみ） → banCheck（書き込み系のみ） → ルート
-/api/admin/* : accessJwt（Cf-Access-Jwt-Assertion ヘッダーを検証） → ルート
+管理用 Worker の /api/admin/* : requireAdmin（Cf-Access-Jwt-Assertion ヘッダーを検証） → ルート
 ```
 
 ### タイムラインのレスポンス例
@@ -346,7 +366,9 @@ sequenceDiagram
 - タブ：**ダッシュボード** / **投稿** / **ユーザー** / **操作ログ**
   - 投稿：本文で検索、ユーザーで絞り込み、削除
   - ユーザー：名前で検索、投稿数の表示、BAN / BAN解除、そのユーザーの投稿一覧
-- 静的HTMLそのものは誰でも取得できるが、データを返すのは `/api/admin/*` だけで、そこは Access で保護されている。念のため `/admin*` のパスも Access で保護する。
+- 管理画面は、公開用とは別の Worker（`simple-note-sns-admin`）で配信し、**その Worker 全体を Access で保護する**。公開用の Worker では `/admin` と `/api/admin/*` は 404 を返す。
+  - 当初はパス（`/admin*`）単位で Access をかける予定だったが、パス単位の設定はゾーン（独自ドメイン）が前提で、`*.workers.dev` では使えるか確認できなかったため変更した（フェーズ6）。
+  - Worker 側でも JWT を検証する（`aud`、`iss`、署名）。設定がないときは 503 を返す（fail closed）。
 
 ---
 
@@ -371,21 +393,24 @@ simpleNoteSNS/
 ├─ apps/
 │  ├─ web/                    # Next.js（static export）
 │  │  ├─ app/
-│  │  │  ├─ page.tsx          # 投稿一覧
-│  │  │  ├─ post/page.tsx     # 投稿画面
-│  │  │  └─ admin/page.tsx    # 管理画面
+│  │  │  ├─ (public)/         # 公開画面（ルートグループ。URL には出ない）
+│  │  │  │  ├─ page.tsx       # 投稿一覧
+│  │  │  │  └─ post/page.tsx  # 投稿画面
+│  │  │  └─ admin/page.tsx    # 管理画面（管理用 Worker から配信）
 │  │  ├─ components/
 │  │  ├─ lib/api.ts           # hc<AppType>() クライアント
 │  │  └─ next.config.ts       # output: "export"
 │  └─ api/                    # Hono Worker（Static Assets を同梱）
 │     ├─ src/
-│     │  ├─ index.ts
-│     │  ├─ routes/{session,posts,comments,reactions,images,admin}.ts
-│     │  ├─ middleware/{session,rateLimit,accessJwt}.ts
+│     │  ├─ index.ts          # 公開用 Worker
+│     │  ├─ admin/            # 管理用 Worker（index.ts, access.ts, routes/）
+│     │  ├─ routes/{session,posts,comments,reactions,images}.ts
+│     │  ├─ middleware/{session,rateLimit}.ts
 │     │  ├─ db/schema.ts      # Drizzle のスキーマ
 │     │  └─ lib/{names,ulid,graphemes,turnstile}.ts
 │     ├─ migrations/          # drizzle-kit で生成
-│     └─ wrangler.jsonc       # D1 / R2 / assets(../web/out) / ratelimit
+│     ├─ wrangler.jsonc       # D1 / R2 / assets(../web/out) / ratelimit
+│     └─ wrangler.admin.jsonc # 管理用 Worker（同じ D1 / R2 / assets）
 ├─ packages/
 │  └─ shared/                 # Zod スキーマ、定数（絵文字、最大文字数）
 ├─ docs/design.md

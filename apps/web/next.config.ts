@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
         allowedDevOrigins: ["127.0.0.1"],
         async rewrites() {
           return [
+            // 管理 API は管理者用 Worker(:8788)へ。上から順に評価されるので、/api/:path* より先に書く
+            { source: "/api/admin/:path*", destination: "http://localhost:8788/api/admin/:path*" },
             { source: "/api/:path*", destination: "http://localhost:8787/api/:path*" },
             { source: "/img/:path*", destination: "http://localhost:8787/img/:path*" },
           ];

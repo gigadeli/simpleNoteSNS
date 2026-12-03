@@ -1,0 +1,35 @@
+{
+  // 管理者用 Worker の設定。一般用(wrangler.jsonc)とは別の Worker としてデプロイする。
+  //   ローカル: pnpm --filter @app/api dev:admin(http://localhost:8788)
+  //   本番:     pnpm --filter @app/api deploy:admin → Worker 全体に Cloudflare Access を設定する
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "simple-note-sns-admin",
+  "main": "src/admin/index.ts",
+  "compatibility_date": "2026-12-01",
+
+  // 静的ファイルは一般用と同じ Next.js の書き出し結果を使う(/admin のページを含む)
+  "assets": {
+    "directory": "../web/out",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/", "/api/*", "/img/*"]
+  },
+
+  // 一般用と同じ D1・R2 をバインドする(database_id と bucket_name を同じにする)
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "simple-note-sns",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "IMAGES", "bucket_name": "simple-note-sns-images" }],
+
+  // Cloudflare Access の設定。デプロイ前に、Zero Trust ダッシュボードの値に置き換える
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  },
+
+  "observability": { "enabled": true }
+}

@@ -46,6 +46,10 @@ const routes = app
   .route("/posts/:id/comments", postCommentsRoute)
   .route("/comments", commentsRoute);
 
+// 管理画面のページは一般用の Worker では見せない(管理者用 Worker でだけ配信する)
+app.get("/admin", (c) => c.text("Not Found", 404));
+app.get("/admin/*", (c) => c.text("Not Found", 404));
+
 // 画像の配信(/img/*)。フロントは <img src> で読むだけなので、RPC の型には含めない
 app.route("/img", imagesRoute);
 

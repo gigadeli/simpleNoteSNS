@@ -1,0 +1,4 @@
+# ローカル開発用の環境変数。このファイルを .dev.vars にコピーして使う(.dev.vars は Git に入れない)。
+# 管理者用 Worker(dev:admin)で、Access なしに管理 API を使うためのメールアドレス。
+# localhost からのアクセスのときだけ有効になる。
+ADMIN_DEV_EMAIL=dev@localhost

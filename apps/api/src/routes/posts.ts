@@ -12,6 +12,7 @@ import { postImages, posts, reactions, users } from "../db/schema";
 import { newId } from "../lib/id";
 import { type ImageType, imageKey, sniffImageType } from "../lib/image";
 import { createPostFormSchema } from "../lib/post-form";
+import { deletePostImagesLater } from "../lib/posts";
 import { validate } from "../lib/validator";
 import { requireActiveUser, requireUser } from "../middleware/session";
 import type { AppEnv } from "../types";
@@ -160,15 +161,7 @@ export const postsRoute = new Hono<AppEnv>()
     // 論理削除: 行は消さずに deleted_at を入れる(管理画面で経緯を確認できるように)
     await db.update(posts).set({ deletedAt: new Date() }).where(eq(posts.id, id));
 
-    // 画像は R2 から消す(容量の節約と、消したはずの画像が URL で見られ続けないように)。
-    // 利用者を待たせないよう、レスポンスを返した後に waitUntil で行う
-    const keys = await db
-      .select({ key: postImages.r2Key })
-      .from(postImages)
-      .where(eq(postImages.postId, id));
-    if (keys.length > 0) {
-      c.executionCtx.waitUntil(c.env.IMAGES.delete(keys.map((k) => k.key)));
-    }
+    await deletePostImagesLater(db, c.env.IMAGES, c.executionCtx, id);
     return c.body(null, 204);
   });
 

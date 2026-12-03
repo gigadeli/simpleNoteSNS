@@ -15,29 +15,17 @@ import {
   commentsQuerySchema,
   createCommentSchema,
 } from "@app/shared";
-import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import type { Db } from "../db/client";
-import { comments, posts, users } from "../db/schema";
+import { comments, users } from "../db/schema";
 import { newId } from "../lib/id";
-import { postExists } from "../lib/posts";
+import { postExists, recountComments } from "../lib/posts";
 import { validate } from "../lib/validator";
 import { requireActiveUser, requireUser } from "../middleware/session";
 import type { AppEnv } from "../types";
 
 const postIdParam = z.object({ id: z.string() });
-
-/** posts.comment_count を、削除されていないコメントの数で更新する */
-function recountComments(db: Db, postId: string) {
-  return db
-    .update(posts)
-    .set({
-      commentCount: sql`(SELECT count(*) FROM ${comments} WHERE ${comments.postId} = ${postId} AND ${comments.deletedAt} IS NULL)`,
-    })
-    .where(eq(posts.id, postId))
-    .returning({ commentCount: posts.commentCount });
-}
 
 /** /api/posts/:id/comments にマウントする */
 export const postCommentsRoute = new Hono<AppEnv>()

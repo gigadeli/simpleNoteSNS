@@ -12,8 +12,9 @@
     "directory": "../web/out",
     // 存在しないパスは 404.html を返す
     "not_found_handling": "404-page",
-    // このパターンに一致するリクエストだけは、静的ファイルより先に Worker で処理する
-    "run_worker_first": ["/api/*", "/img/*"]
+    // このパターンに一致するリクエストだけは、静的ファイルより先に Worker で処理する。
+    // /admin は管理者用 Worker(wrangler.admin.jsonc)でだけ見せるので、こちらでは 404 にする
+    "run_worker_first": ["/api/*", "/img/*", "/admin", "/admin/*"]
   },
 
   // ── D1(SQLite) ──
