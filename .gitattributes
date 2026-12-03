@@ -1,0 +1,2 @@
+# 改行コードを LF に統一する(Windows で編集しても CRLF が混ざらない)
+* text=auto eol=lf

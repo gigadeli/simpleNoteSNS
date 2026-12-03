@@ -11,7 +11,10 @@ import { Hono } from "hono";
 import { logger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
 import { createDb } from "./db/client";
+import { session } from "./middleware/session";
 import { healthRoute } from "./routes/health";
+import { meRoute } from "./routes/me";
+import { sessionRoute } from "./routes/session";
 import type { AppEnv } from "./types";
 
 const app = new Hono<AppEnv>()
@@ -22,11 +25,17 @@ const app = new Hono<AppEnv>()
   .use(async (c, next) => {
     c.set("db", createDb(c.env.DB));
     await next();
-  });
+  })
+  // Cookie からユーザーを特定して c.set("user", ...)。DB を使うので上の後に置く
+  .use(session);
 
 // ── ルート ──
 // メソッドチェーンでつなぐと、ルートの型が AppType に積み上がる(Hono RPC のため)
-const routes = app.basePath("/api").route("/health", healthRoute);
+const routes = app
+  .basePath("/api")
+  .route("/health", healthRoute)
+  .route("/session", sessionRoute)
+  .route("/me", meRoute);
 
 // 未定義の /api/* は JSON で 404 を返す
 app.notFound((c) => c.json({ error: "not_found" }, 404));

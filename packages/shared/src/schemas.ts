@@ -25,3 +25,18 @@ export const healthResponseSchema = z.object({
   now: z.number(),
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
+
+/** 画面に出してよいユーザー情報(内部の status などは含めない) */
+export const publicUserSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  createdAt: z.number(), // unix ミリ秒
+});
+export type PublicUser = z.infer<typeof publicUserSchema>;
+
+/** POST /api/session のレスポンス */
+export const sessionResponseSchema = z.object({
+  user: publicUserSchema,
+  created: z.boolean(), // true = 今回新しくユーザーを作った
+});
+export type SessionResponse = z.infer<typeof sessionResponseSchema>;
