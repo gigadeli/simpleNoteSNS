@@ -4,11 +4,13 @@
  * - 残り文字数を書記素で数えて表示(API と同じ countGraphemes を使うので判定がずれない)
  * - 画像は2枚まで。選んだ時点でブラウザ内で縮小・WebP 化し、プレビューを出す
  * - Ctrl+Enter(Mac は ⌘+Enter)でも投稿できる
+ * - 送信中は画面全体にローディング表示を出し、ほかの操作(二重投稿・画像の削除など)をできなくする
  */
 import { countGraphemes, MAX_IMAGES_PER_POST, MAX_POST_LENGTH } from "@app/shared";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LoadingOverlay } from "@/components/loading-overlay";
 import { errorMessage } from "@/lib/fetcher";
 import { type ResizedImage, resizeImage } from "@/lib/image-resize";
 import { useCreatePost } from "@/lib/posts";
@@ -34,7 +36,9 @@ export default function PostPage() {
 
   const remaining = MAX_POST_LENGTH - countGraphemes(body.trim());
   const hasContent = body.trim().length > 0 || images.length > 0;
-  const canSubmit = hasContent && remaining >= 0 && !processing && !createPost.isPending;
+  // 成功したあとも、タイムラインへ移るまでは表示を続ける(その間に二重投稿されないように)
+  const sending = createPost.isPending || createPost.isSuccess;
+  const canSubmit = hasContent && remaining >= 0 && !processing && !sending;
 
   const addImages = async (files: FileList | null) => {
     if (!files) return;
@@ -73,6 +77,7 @@ export default function PostPage() {
 
   return (
     <main className="mx-auto max-w-xl p-4">
+      {sending && <LoadingOverlay label="投稿中…" />}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -149,7 +154,7 @@ export default function PostPage() {
               disabled={!canSubmit}
               className="rounded-full bg-sky-500 px-5 py-1.5 font-bold text-white disabled:opacity-40"
             >
-              {createPost.isPending ? "投稿中…" : "投稿する"}
+              {sending ? "投稿中…" : "投稿する"}
             </button>
           </div>
         </div>

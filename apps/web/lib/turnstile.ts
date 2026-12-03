@@ -59,9 +59,11 @@ function loadScript(): Promise<TurnstileApi> {
 export async function getTurnstileToken(action: "signup" | "post"): Promise<string> {
   const turnstile = await loadScript();
 
-  // ウィジェットを置く場所。チェックボックスが必要になったときだけ見える(画面の右下)
+  // ウィジェットを置く場所。チェックボックスが必要になったときだけ見える(画面の下中央)。
+  // z-50 にして、投稿中のローディング表示(z-40)より上に出す
   const container = document.createElement("div");
   container.className = "fixed bottom-4 left-1/2 z-50 -translate-x-1/2";
+  container.dataset.turnstile = ""; // ローディング表示が inert を付けないための目印
   document.body.appendChild(container);
 
   let widgetId: string | undefined;
