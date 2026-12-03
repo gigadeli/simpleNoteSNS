@@ -15,6 +15,10 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@app/shared"],
   ...(isDev
     ? {
+        // 開発サーバーは、localhost 以外のホストからの開発用リソース(HMR など)を既定で拒否する。
+        // 127.0.0.1 でも開けるように許可する(localhost とは Cookie が別になるので、
+        // 「Cookie がない初回アクセス」を試すときに便利)
+        allowedDevOrigins: ["127.0.0.1"],
         async rewrites() {
           return [
             { source: "/api/:path*", destination: "http://localhost:8787/api/:path*" },

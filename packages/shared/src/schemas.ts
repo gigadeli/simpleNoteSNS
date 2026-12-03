@@ -40,3 +40,55 @@ export const sessionResponseSchema = z.object({
   created: z.boolean(), // true = 今回新しくユーザーを作った
 });
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
+
+// ─────────────────────────────────────────────
+// 投稿(フェーズ3)
+// ─────────────────────────────────────────────
+
+/** タイムライン1ページあたりの件数 */
+export const TIMELINE_PAGE_SIZE = 20;
+
+/**
+ * POST /api/posts のリクエスト(フェーズ3はテキストのみ。画像はフェーズ4で multipart にする)
+ * 本文は空にできない(フェーズ4で「画像があれば本文は空でもよい」に変える)
+ */
+export const createPostSchema = z.object({
+  body: postBodySchema.refine((s) => s.length > 0, { message: "本文を入力してください" }),
+});
+export type CreatePostInput = z.infer<typeof createPostSchema>;
+
+/**
+ * GET /api/posts のクエリ文字列。
+ * URL のクエリは必ず文字列で届くので、limit は z.coerce で数値に変換する。
+ */
+export const timelineQuerySchema = z.object({
+  cursor: z.string().optional(), // この ID より古い投稿を返す(未指定なら最新から)
+  limit: z.coerce.number().int().min(1).max(50).default(TIMELINE_PAGE_SIZE),
+});
+
+/** 投稿の画像(フェーズ4で中身が入る) */
+export const postImageSchema = z.object({
+  url: z.string(),
+  width: z.number(),
+  height: z.number(),
+});
+
+/** 画面に出す投稿1件 */
+export const postSchema = z.object({
+  id: z.string(),
+  body: z.string(),
+  author: publicUserSchema.pick({ id: true, name: true }),
+  images: z.array(postImageSchema),
+  reactionCounts: z.record(z.string(), z.number()),
+  myReactions: z.array(z.string()), // 自分が付けたリアクション(フェーズ5で使う)
+  commentCount: z.number(),
+  createdAt: z.number(),
+});
+export type Post = z.infer<typeof postSchema>;
+
+/** GET /api/posts のレスポンス */
+export const timelineResponseSchema = z.object({
+  items: z.array(postSchema),
+  nextCursor: z.string().nullable(), // null = これ以上古い投稿はない
+});
+export type TimelineResponse = z.infer<typeof timelineResponseSchema>;

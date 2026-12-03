@@ -14,6 +14,7 @@ import { createDb } from "./db/client";
 import { session } from "./middleware/session";
 import { healthRoute } from "./routes/health";
 import { meRoute } from "./routes/me";
+import { postsRoute } from "./routes/posts";
 import { sessionRoute } from "./routes/session";
 import type { AppEnv } from "./types";
 
@@ -35,7 +36,8 @@ const routes = app
   .basePath("/api")
   .route("/health", healthRoute)
   .route("/session", sessionRoute)
-  .route("/me", meRoute);
+  .route("/me", meRoute)
+  .route("/posts", postsRoute);
 
 // 未定義の /api/* は JSON で 404 を返す
 app.notFound((c) => c.json({ error: "not_found" }, 404));

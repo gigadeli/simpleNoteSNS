@@ -1,0 +1,133 @@
+/**
+ * 投稿 API
+ *   GET    /api/posts?cursor=&limit=  タイムライン(新しい順・カーソル方式)
+ *   POST   /api/posts                 投稿する(フェーズ3はテキストのみ)
+ *   DELETE /api/posts/:id             自分の投稿を削除する(論理削除)
+ */
+import {
+  createPostSchema,
+  type Post,
+  type TimelineResponse,
+  timelineQuerySchema,
+} from "@app/shared";
+import { and, asc, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { Hono } from "hono";
+import type { Db } from "../db/client";
+import { postImages, posts, reactions, users } from "../db/schema";
+import { newId } from "../lib/id";
+import { validate } from "../lib/validator";
+import { requireActiveUser, requireUser } from "../middleware/session";
+import type { AppEnv } from "../types";
+
+export const postsRoute = new Hono<AppEnv>()
+  // ── タイムライン ──
+  .get("/", validate("query", timelineQuerySchema), async (c) => {
+    const { cursor, limit } = c.req.valid("query");
+    const db = c.get("db");
+    const me = c.get("user");
+
+    // カーソル方式のページング:
+    //   「id < cursor」で前のページの続きから取る。ULID は時刻順なので id の降順 = 新しい順。
+    //   1件多く(limit + 1)取って、余りがあれば「次のページがある」と分かる(count(*) が不要)。
+    const rows = await db
+      .select({ post: posts, author: { id: users.id, name: users.name } })
+      .from(posts)
+      .innerJoin(users, eq(posts.userId, users.id))
+      .where(and(isNull(posts.deletedAt), cursor ? lt(posts.id, cursor) : undefined))
+      .orderBy(desc(posts.id))
+      .limit(limit + 1);
+
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const ids = page.map((r) => r.post.id);
+
+    // 画像と「自分のリアクション」は、投稿ごとに取ると N+1 クエリになるので、
+    // IN (...) で1回ずつまとめて取り、あとで投稿に振り分ける
+    const [images, mine] = await Promise.all([
+      fetchImages(db, ids),
+      me ? fetchMyReactions(db, ids, me.id) : Promise.resolve([]),
+    ]);
+
+    const items: Post[] = page.map(({ post, author }) => ({
+      id: post.id,
+      body: post.body,
+      author,
+      images: images
+        .filter((img) => img.postId === post.id)
+        .map((img) => ({ url: `/img/${img.r2Key}`, width: img.width, height: img.height })),
+      reactionCounts: post.reactionCounts,
+      myReactions: mine.filter((r) => r.postId === post.id).map((r) => r.emoji),
+      commentCount: post.commentCount,
+      createdAt: post.createdAt.getTime(),
+    }));
+
+    const body: TimelineResponse = {
+      items,
+      nextCursor: hasMore ? (page.at(-1)?.post.id ?? null) : null,
+    };
+    return c.json(body, 200);
+  })
+
+  // ── 投稿する ──
+  .post("/", requireActiveUser, validate("json", createPostSchema), async (c) => {
+    const { body } = c.req.valid("json"); // ここに来た時点で、trim 済み・200文字以内が保証されている
+    const user = c.get("user");
+    const now = new Date();
+
+    const post = {
+      id: newId(),
+      userId: user.id,
+      body,
+      createdAt: now,
+    };
+    await c.get("db").insert(posts).values(post);
+
+    const created: Post = {
+      id: post.id,
+      body: post.body,
+      author: { id: user.id, name: user.name },
+      images: [],
+      reactionCounts: {},
+      myReactions: [],
+      commentCount: 0,
+      createdAt: now.getTime(),
+    };
+    return c.json(created, 201);
+  })
+
+  // ── 自分の投稿を削除する ──
+  .delete("/:id", requireUser, async (c) => {
+    const db = c.get("db");
+    const user = c.get("user");
+    const id = c.req.param("id");
+
+    const post = await db
+      .select({ userId: posts.userId })
+      .from(posts)
+      .where(and(eq(posts.id, id), isNull(posts.deletedAt)))
+      .get();
+
+    if (!post) return c.json({ error: "not_found" }, 404);
+    if (post.userId !== user.id) return c.json({ error: "forbidden" }, 403);
+
+    // 論理削除: 行は消さずに deleted_at を入れる(管理画面で経緯を確認できるように)
+    await db.update(posts).set({ deletedAt: new Date() }).where(eq(posts.id, id));
+    return c.body(null, 204);
+  });
+
+function fetchImages(db: Db, postIds: string[]) {
+  if (postIds.length === 0) return Promise.resolve([]);
+  return db
+    .select()
+    .from(postImages)
+    .where(inArray(postImages.postId, postIds))
+    .orderBy(asc(postImages.position));
+}
+
+function fetchMyReactions(db: Db, postIds: string[], userId: string) {
+  if (postIds.length === 0) return Promise.resolve([]);
+  return db
+    .select({ postId: reactions.postId, emoji: reactions.emoji })
+    .from(reactions)
+    .where(and(eq(reactions.userId, userId), inArray(reactions.postId, postIds)));
+}

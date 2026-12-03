@@ -67,3 +67,17 @@ export const requireUser = createMiddleware<{
   }
   await next();
 });
+
+/**
+ * requireActiveUser: requireUser に加えて、BAN されたユーザーを 403 で弾く。
+ * 書き込み系(投稿・コメント・リアクション)の API に付ける。
+ */
+export const requireActiveUser = createMiddleware<{
+  Bindings: AppEnv["Bindings"];
+  Variables: { user: UserRow };
+}>(async (c, next) => {
+  const user = c.get("user");
+  if (!user) return c.json({ error: "unauthorized" }, 401);
+  if (user.status === "banned") return c.json({ error: "banned" }, 403);
+  await next();
+});

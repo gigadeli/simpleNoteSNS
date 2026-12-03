@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@app/shared": "workspace:*",
+    "@tanstack/react-query": "5.108.4",
     "hono": "4.13.23",
     "next": "16.5.0",
     "react": "19.3.1",

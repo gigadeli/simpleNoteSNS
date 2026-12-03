@@ -20,3 +20,19 @@ export function cookieFrom(res: Response): string {
   if (!setCookie) throw new Error("Set-Cookie header is missing");
   return setCookie.split(";")[0]!;
 }
+
+/** 新しいユーザーを作り、その Cookie を返す */
+export async function signUp(): Promise<{ cookie: string; user: { id: string; name: string } }> {
+  const res = await request("/api/session", { method: "POST" });
+  const { user } = await res.json<{ user: { id: string; name: string } }>();
+  return { cookie: cookieFrom(res), user };
+}
+
+/** JSON を POST する */
+export function postJson(path: string, body: unknown, cookie?: string) {
+  return request(path, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+    body: JSON.stringify(body),
+  });
+}
