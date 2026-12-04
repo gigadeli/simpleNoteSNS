@@ -169,7 +169,7 @@ export function PostDialog({
             placeholder="いまなにしてる？"
             aria-label="投稿の本文"
             rows={5}
-            // 枠は付けず、下の進み具合の線で入力欄の範囲を示す。フォーカス中はその線の地が濃くなる
+            // 枠は付けず、下の進み具合の線で入力欄の範囲を示す。フォーカス中はその線の地が neutral-500 になる(白地で 4.7:1。フォーカスの合図に要る 3:1 を超える)
             className="min-h-32 w-full resize-none bg-transparent pt-1.5 text-lg leading-8 font-medium placeholder:text-neutral-400 focus-visible:outline-none"
           />
         </div>
@@ -177,7 +177,7 @@ export function PostDialog({
         {/* 字数の進み具合。上限に近づくと太く、超えると赤になる。数字は右下の「残り」で読み上げる */}
         <div
           aria-hidden="true"
-          className="mt-3 h-1 overflow-hidden rounded-full bg-neutral-100 group-has-[textarea:focus-visible]:bg-neutral-300"
+          className="mt-3 h-1 overflow-hidden rounded-full bg-neutral-100 group-has-[textarea:focus-visible]:bg-neutral-500"
         >
           <div
             className={`h-full rounded-full motion-safe:transition-[width] ${remaining < 0 ? "bg-red-700" : "bg-black"}`}

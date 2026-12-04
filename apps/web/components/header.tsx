@@ -1,10 +1,18 @@
 "use client";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
+import { isTurnstileWaiting, subscribeTurnstileWaiting } from "@/lib/turnstile";
 import { useSession } from "./session-provider";
 import { UserGlyph } from "./user-glyph";
 
 export function Header() {
   const session = useSession();
+  // ロボット確認のチェックボックスが画面の下に出ているか
+  const turnstileWaiting = useSyncExternalStore(
+    subscribeTurnstileWaiting,
+    isTurnstileWaiting,
+    () => false,
+  );
 
   return (
     // 黒い帯。ページでいちばん強い黒をここに置き、下の白い列との対比で全体を締める
@@ -44,11 +52,14 @@ export function Header() {
               </button>
             </span>
           ) : (
-            !session.user && (
-              <span
-                aria-hidden="true"
-                className="inline-block h-4 w-24 motion-safe:animate-pulse rounded-full bg-neutral-800"
-              />
+            // キャッシュの名前が出せるとき(2回目以降)は、すぐ終わるので出さない。確認待ちのときは出す
+            session.status === "loading" &&
+            (!session.user || turnstileWaiting) && (
+              // 接続(匿名ユーザーの作成・確認)が終わるまで、リアクションとコメントはできない。
+              // その理由を文字で出す。role="status" でスクリーンリーダーにも伝える
+              <span role="status" className="whitespace-nowrap text-neutral-400">
+                {turnstileWaiting ? "下の確認を押してください" : "接続中…"}
+              </span>
             )
           )}
         </span>

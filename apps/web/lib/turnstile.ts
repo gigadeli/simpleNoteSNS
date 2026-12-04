@@ -26,6 +26,8 @@ type TurnstileApi = {
       callback?: (token: string) => void;
       "error-callback"?: (code: string) => void;
       "expired-callback"?: () => void;
+      "before-interactive-callback"?: () => void;
+      "after-interactive-callback"?: () => void;
     },
   ) => string;
   remove: (widgetId: string) => void;
@@ -38,6 +40,24 @@ declare global {
 }
 
 let loading: Promise<TurnstileApi> | null = null;
+
+/*
+ * 「チェックボックスを押してもらう必要があるか」を画面の他の部品(ヘッダーなど)に知らせる。
+ * React の useSyncExternalStore で読む: useSyncExternalStore(subscribeTurnstileWaiting, isTurnstileWaiting, () => false)
+ */
+let waiting = 0;
+const listeners = new Set<() => void>();
+function setWaiting(delta: number) {
+  waiting += delta;
+  for (const l of listeners) l();
+}
+export function subscribeTurnstileWaiting(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+export function isTurnstileWaiting() {
+  return waiting > 0;
+}
 
 function loadScript(): Promise<TurnstileApi> {
   loading ??= new Promise<TurnstileApi>((resolve, reject) => {
@@ -59,29 +79,55 @@ function loadScript(): Promise<TurnstileApi> {
 export async function getTurnstileToken(action: "signup" | "post"): Promise<string> {
   const turnstile = await loadScript();
 
-  // ウィジェットを置く場所。チェックボックスが必要になったときだけ見える(画面の下中央)。
-  // z-50 にして、投稿中のローディング表示(z-40)より上に出す
+  // ウィジェットを置く場所。チェックボックスが必要になったときだけ、画面の下端に白い帯として出す。
+  // 何の確認なのかを一文で添える(説明がないと、広告や怪しい表示に見えるため)。
+  // z-50 にして、投稿中のローディング表示(z-40)や右下の「＋」より上に出す
   const container = document.createElement("div");
-  container.className = "fixed bottom-4 left-1/2 z-50 -translate-x-1/2";
+  // ウィジェット自体は表示を消さない(display:none の中に置くと確認が動かないことがあるため)。
+  // 必要になるまでは中身が空で大きさもないので、透明な帯は押せないようにしておくだけでよい
+  container.className =
+    "pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] data-on:pointer-events-auto data-on:border-t data-on:border-neutral-200 data-on:bg-white data-on:pt-3 data-on:shadow-[0_-12px_30px_-12px_rgba(0,0,0,0.25)]";
   container.dataset.turnstile = ""; // ローディング表示が inert を付けないための目印
+  const note = document.createElement("p");
+  note.className = "hidden text-sm font-medium text-black";
+  note.textContent =
+    action === "signup"
+      ? "はじめに、ロボットでないことを確認します"
+      : "投稿の前に、ロボットでないことを確認します";
+  const widget = document.createElement("div");
+  // 万一 before-interactive-callback が来なくても、チェックボックスだけは押せるようにしておく
+  widget.className = "pointer-events-auto";
+  container.append(note, widget);
   // モーダルの <dialog> が開いているときは、その中に置く。外に置くと、ダイアログの下に隠れ、
   // ブラウザがダイアログの外に付ける inert で押せなくなる
   (document.querySelector("dialog[open]") ?? document.body).appendChild(container);
 
+  let shown = false;
+  const show = (on: boolean) => {
+    if (on === shown) return;
+    shown = on;
+    container.toggleAttribute("data-on", on);
+    note.classList.toggle("hidden", !on);
+    setWaiting(on ? 1 : -1);
+  };
+
   let widgetId: string | undefined;
   try {
     return await new Promise<string>((resolve, reject) => {
-      widgetId = turnstile.render(container, {
+      widgetId = turnstile.render(widget, {
         sitekey: SITE_KEY,
         action,
         appearance: "interaction-only",
         callback: resolve,
         "error-callback": (code) => reject(new Error(`turnstile error: ${code}`)),
         "expired-callback": () => reject(new Error("turnstile expired")),
+        "before-interactive-callback": () => show(true),
+        "after-interactive-callback": () => show(false),
       });
     });
   } finally {
     if (widgetId) turnstile.remove(widgetId);
+    show(false);
     container.remove();
   }
 }

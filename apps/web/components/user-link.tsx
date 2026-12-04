@@ -10,7 +10,7 @@ export function UserLink({ user }: { user: { id: string; name: string } }) {
   return (
     <Link
       href={userHref(user.id)}
-      className="font-bold text-black hover:underline focus-visible:underline"
+      className="inline-block py-0.5 font-bold text-black hover:underline focus-visible:underline"
     >
       {user.name}
     </Link>

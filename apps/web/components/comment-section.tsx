@@ -15,10 +15,8 @@ import { UserLink } from "./user-link";
 
 export function CommentSection({ postId }: { postId: string }) {
   const session = useSession();
-  const { data, status, hasNextPage, fetchNextPage, isFetchingNextPage } = useComments(
-    postId,
-    true,
-  );
+  const { data, status, refetch, isRefetching, hasNextPage, fetchNextPage, isFetchingNextPage } =
+    useComments(postId, true);
   const createComment = useCreateComment(postId);
   const deleteComment = useDeleteComment(postId);
   const [body, setBody] = useState("");
@@ -38,10 +36,23 @@ export function CommentSection({ postId }: { postId: string }) {
   const comments = data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    // 箱で囲まず、左の線と字下げで「この投稿へのコメント」だと示す
+    // 薄い灰色の箱で囲み、「この投稿へのコメント」だと示す
     <div className="mt-3 rounded-xl bg-neutral-50 p-3 text-sm">
       {status === "pending" && <p className="text-neutral-500">読み込み中…</p>}
-      {status === "error" && <p className="text-red-700">コメントを読み込めませんでした</p>}
+      {/* 最初の読み込みの失敗なら読み直し、「さらに表示」の失敗なら続きを読み直す */}
+      {status === "error" && (
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <p className="text-red-700">コメントを読み込めませんでした</p>
+          <button
+            type="button"
+            onClick={() => (data ? fetchNextPage() : refetch())}
+            disabled={data ? isFetchingNextPage : isRefetching}
+            className="rounded-full border border-black bg-white px-3 py-1 text-xs font-bold text-black hover:bg-neutral-100 disabled:opacity-40"
+          >
+            {(data ? isFetchingNextPage : isRefetching) ? "読み込み中…" : "もう一度読み込む"}
+          </button>
+        </div>
+      )}
 
       {comments.length > 0 && (
         <ul className="space-y-3">

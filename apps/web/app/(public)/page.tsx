@@ -32,7 +32,7 @@ export default function HomePage() {
         aria-label="投稿する"
         aria-haspopup="dialog"
         // ページより上に浮くものなので、影を付ける(影を使うのはこれとダイアログだけ)
-        className="fixed right-5 bottom-5 flex h-14 w-14 items-center justify-center rounded-full bg-black text-3xl leading-none text-white shadow-[0_10px_30px_-6px_rgba(0,0,0,0.45)] motion-safe:transition-transform motion-safe:hover:scale-105 motion-safe:active:scale-95"
+        className="fixed right-5 bottom-5 flex h-14 w-14 items-center justify-center rounded-full bg-black text-3xl leading-none text-white shadow-[0_10px_30px_-6px_rgba(0,0,0,0.45)] hover:bg-neutral-800"
       >
         ＋
       </button>
