@@ -3,6 +3,7 @@ import type { Post } from "@app/shared";
 import { useState } from "react";
 import { useDeletePost } from "@/lib/posts";
 import { CommentSection } from "./comment-section";
+import { LinkifiedText } from "./linkified-text";
 import { PostImages } from "./post-images";
 import { ReactionBar } from "./reaction-bar";
 import { RelativeTime } from "./relative-time";
@@ -35,10 +36,11 @@ export function PostCard({ post }: { post: Post }) {
         )}
       </header>
       {/* whitespace-pre-wrap: 改行をそのまま表示 / break-words: 長い URL などを折り返す。
-          React は文字列を自動でエスケープするので、本文に HTML が入っていても実行されない */}
+          React は文字列を自動でエスケープするので、本文に HTML が入っていても実行されない。
+          本文の中の http(s) の URL はリンクにする */}
       {post.body && (
         <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed">
-          {post.body}
+          <LinkifiedText text={post.body} />
         </p>
       )}
       <PostImages images={post.images} />
