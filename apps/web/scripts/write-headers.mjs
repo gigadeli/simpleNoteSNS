@@ -73,11 +73,12 @@ const headers = `# scripts/write-headers.mjs が next build の後に生成す�
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
-
-# ビルドごとにファイル名が変わる JS・CSS は、中身が変わらないので長くキャッシュさせる
-/_next/static/*
-  Cache-Control: public, max-age=31536000, immutable
 `;
+// /_next/static/* に「Cache-Control: immutable(1年)」を付けてはいけない。
+// _headers は応答の状態に関係なく付くので、存在しないファイルの 404 にも付き、
+// ブラウザが「このファイルは1年間ない」と覚えてしまう(デプロイ直後や古いタブで画面が壊れたままになる)。
+// 何も付けなければ Workers Static Assets の既定(ETag で毎回確認し、変わっていなければ 304)になる。
+// ファイル名に中身のハッシュが入っているので、304 の確認だけなら速さはほとんど変わらない。
 
 await writeFile(join(OUT, "_headers"), headers);
 console.log(`_headers: ${hashes.size} inline script hashes`);
