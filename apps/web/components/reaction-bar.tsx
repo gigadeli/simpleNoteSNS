@@ -58,12 +58,12 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
             // 自分が付けたものは黒地に白(色だけに頼らず、地の濃さで区別する)
             className={`flex items-center gap-1 rounded border px-2 py-0.5 text-sm ${
               mine
-                ? "border-neutral-950 bg-neutral-950 text-white"
-                : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-100"
+                ? "border-ink bg-ink text-white"
+                : "border-rule-strong bg-white text-ink hover:bg-rule/25"
             }`}
           >
             <span>{emoji}</span>
-            <span className="font-mono tabular-nums">{post.reactionCounts[emoji]}</span>
+            <span className="tabular-nums">{post.reactionCounts[emoji]}</span>
           </button>
         );
       })}
@@ -76,12 +76,12 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
             onClick={() => setPickerOpen((v) => !v)}
             aria-expanded={pickerOpen}
             aria-label="リアクションを付ける"
-            className="rounded border border-dashed border-neutral-400 px-2 py-0.5 text-sm text-neutral-600 hover:bg-neutral-100"
+            className="rounded border border-dashed border-rule-strong px-2 py-0.5 text-sm text-ink-muted hover:bg-rule/25"
           >
             ＋
           </button>
           {pickerOpen && (
-            <div className="absolute bottom-full left-0 z-20 mb-1 flex gap-1 rounded border border-neutral-950 bg-white px-1 py-1">
+            <div className="absolute bottom-full left-0 z-20 mb-1 flex gap-1 rounded border border-ink bg-white px-1 py-1">
               {REACTIONS.map((emoji) => (
                 <button
                   key={emoji}
@@ -91,8 +91,8 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
                     setPickerOpen(false);
                   }}
                   aria-label={emoji}
-                  className={`rounded px-1 text-xl hover:bg-neutral-100 ${
-                    post.myReactions.includes(emoji) ? "bg-neutral-200" : ""
+                  className={`rounded px-1 text-xl hover:bg-rule/25 ${
+                    post.myReactions.includes(emoji) ? "bg-rule/50" : ""
                   }`}
                 >
                   {emoji}

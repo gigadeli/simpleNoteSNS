@@ -17,17 +17,18 @@ export function PostCard({ post }: { post: Post }) {
   const [commentsOpen, setCommentsOpen] = useState(false);
 
   return (
-    <article className="border-b border-neutral-200 px-4 py-3">
-      <header className="flex items-center gap-2 text-[13px]">
+    <article className="border-b border-rule px-4 py-4">
+      {/* 名前は左、時刻は右端(中黒でつながない)。自分の投稿なら時刻の右に「削除」 */}
+      <header className="flex items-center gap-3 text-[13px]">
         <UserLink user={post.author} />
-        <span className="font-mono text-neutral-600 tabular-nums">
-          · <RelativeTime ms={post.createdAt} />
+        <span className="ml-auto text-ink-muted tabular-nums">
+          <RelativeTime ms={post.createdAt} />
         </span>
         {isMine && (
           <button
             type="button"
             // 見た目は小さいまま、押せる範囲(縦 32px)を広げる
-            className="-my-1 -mr-2 ml-auto inline-flex min-h-8 items-center px-2 text-xs text-neutral-600 hover:text-red-700"
+            className="-my-1 -mr-2 inline-flex min-h-8 items-center px-2 text-xs text-ink-muted hover:text-shu"
             onClick={() => {
               if (confirm("この投稿を削除しますか？")) deletePost.mutate(post.id);
             }}
@@ -40,7 +41,8 @@ export function PostCard({ post }: { post: Post }) {
           React は文字列を自動でエスケープするので、本文に HTML が入っていても実行されない。
           本文の中の http(s) の URL はリンクにする */}
       {post.body && (
-        <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-relaxed">
+        // 本文だけ明朝。紙に書いた字として読ませる(明朝はゴシックより行間を広めに)
+        <p className="mt-1.5 whitespace-pre-wrap break-words font-mincho text-base leading-[1.8] text-ink">
           <LinkifiedText text={post.body} />
         </p>
       )}
@@ -53,9 +55,9 @@ export function PostCard({ post }: { post: Post }) {
           onClick={() => setCommentsOpen((v) => !v)}
           aria-expanded={commentsOpen}
           aria-label={`コメント ${post.commentCount}件`}
-          className="shrink-0 rounded px-2 py-0.5 text-[13px] text-neutral-600 hover:bg-neutral-100"
+          className="shrink-0 rounded px-2 py-0.5 text-[13px] text-ink-muted hover:bg-rule/25"
         >
-          コメント <span className="font-mono tabular-nums">{post.commentCount}</span>
+          コメント <span className="tabular-nums">{post.commentCount}</span>
         </button>
       </footer>
       {commentsOpen && <CommentSection postId={post.id} />}

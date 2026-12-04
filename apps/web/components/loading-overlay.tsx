@@ -62,9 +62,9 @@ export function LoadingOverlay({
     >
       <span
         aria-hidden="true"
-        className="h-10 w-10 animate-spin rounded-full border-4 border-sky-200 border-t-sky-500"
+        className="h-10 w-10 animate-spin rounded-full border-4 border-rule border-t-sky-700"
       />
-      <span className="text-sm font-bold text-neutral-700">{label}</span>
+      <span className="text-sm font-bold text-ink">{label}</span>
     </div>,
     container ?? document.body,
   );

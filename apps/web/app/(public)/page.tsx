@@ -19,10 +19,10 @@ export default function HomePage() {
 
   return (
     // 広い画面では、左右の細い線で本文の列の範囲を示す(カードや影の代わり)
-    <main className="mx-auto min-h-[calc(100dvh-3.5rem)] max-w-xl pb-24 md:border-x md:border-neutral-200">
+    <main className="mx-auto min-h-[calc(100dvh-3.5rem)] max-w-xl pb-24 md:border-x md:border-rule">
       <h1 className="sr-only">タイムライン</h1>
 
-      <Suspense fallback={<p className="p-6 text-center text-neutral-600">読み込み中…</p>}>
+      <Suspense fallback={<p className="p-6 text-center text-ink-muted">読み込み中…</p>}>
         <FilteredTimeline />
       </Suspense>
 

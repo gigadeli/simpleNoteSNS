@@ -13,7 +13,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <SessionProvider>
       {/* 一般用ページは白い地(管理画面は app/layout.tsx の薄いグレーのまま) */}
-      <div className="min-h-dvh bg-white text-neutral-950">
+      <div className="min-h-dvh bg-white text-ink">
         <Header />
         {children}
       </div>

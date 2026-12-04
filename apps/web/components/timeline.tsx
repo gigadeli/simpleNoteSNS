@@ -54,20 +54,20 @@ export function Timeline({
   if (filter.mine && session.status === "error") {
     return (
       <div role="alert" className="p-6 text-center">
-        <p className="text-red-700">接続できないため、自分の投稿を表示できません</p>
+        <p className="text-shu">接続できないため、自分の投稿を表示できません</p>
         <RetryButton onClick={session.retry} busy={false} />
       </div>
     );
   }
-  if (status === "pending") return <p className="p-6 text-center text-neutral-600">読み込み中…</p>;
+  if (status === "pending") return <p className="p-6 text-center text-ink-muted">読み込み中…</p>;
   // 続きのページの読み込みに失敗したときも status は "error" になる。
   // そのときは読み込み済みの投稿を残したいので、全体のエラーは「まだ何も表示していない」ときだけ出す
   if (!data) {
     // 失敗を「投稿がない」と見せない。原因の見当と、やり直す手段を出す
     return (
       <div role="alert" className="p-6 text-center">
-        <p className="text-red-700">タイムラインを読み込めませんでした</p>
-        <p className="mt-1 text-sm text-neutral-600">通信状況を確かめて、もう一度お試しください</p>
+        <p className="text-shu">タイムラインを読み込めませんでした</p>
+        <p className="mt-1 text-sm text-ink-muted">通信状況を確かめて、もう一度お試しください</p>
         <RetryButton onClick={() => refetch()} busy={isRefetching} />
       </div>
     );
@@ -79,18 +79,18 @@ export function Timeline({
     if (hasTimelineFilter(filter)) {
       return (
         <div className="p-6 text-center">
-          <p className="text-neutral-600">条件に合う投稿はありません</p>
+          <p className="text-ink-muted">条件に合う投稿はありません</p>
           <button
             type="button"
             onClick={onClearFilter}
-            className="mt-3 rounded border border-neutral-950 bg-white px-4 py-1.5 text-sm font-bold text-neutral-800 hover:bg-neutral-100"
+            className="mt-3 rounded border border-ink bg-white px-4 py-1.5 text-sm font-bold text-ink hover:bg-rule/25"
           >
             条件をクリア
           </button>
         </div>
       );
     }
-    return <p className="p-6 text-center text-neutral-600">まだ投稿がありません</p>;
+    return <p className="p-6 text-center text-ink-muted">まだ投稿がありません</p>;
   }
 
   return (
@@ -101,11 +101,11 @@ export function Timeline({
       <div ref={sentinelRef} />
       {isFetchNextPageError ? (
         <div role="alert" className="p-4 text-center text-sm">
-          <p className="text-red-700">続きを読み込めませんでした</p>
+          <p className="text-shu">続きを読み込めませんでした</p>
           <RetryButton onClick={() => fetchNextPage()} busy={isFetchingNextPage} />
         </div>
       ) : (
-        <p className="p-4 text-center text-xs text-neutral-600">
+        <p className="p-4 text-center text-xs text-ink-muted">
           {isFetchingNextPage ? "読み込み中…" : hasNextPage ? "" : "これ以上の投稿はありません"}
         </p>
       )}
@@ -119,7 +119,7 @@ function RetryButton({ onClick, busy }: { onClick: () => void; busy: boolean }) 
       type="button"
       onClick={onClick}
       disabled={busy}
-      className="mt-3 rounded border border-neutral-950 bg-white px-4 py-1.5 text-sm font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-40"
+      className="mt-3 rounded border border-ink bg-white px-4 py-1.5 text-sm font-bold text-ink hover:bg-rule/25 disabled:opacity-40"
     >
       {busy ? "読み込み中…" : "もう一度読み込む"}
     </button>

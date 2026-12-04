@@ -13,9 +13,9 @@ Visits: on
 
 ## Brand
 - Color: 空色(Tailwind sky)。白文字のボタンでは sky-700 を使う(コントラストのため)
-- Type: OS 標準のゴシック体。数字は等幅(font-mono + tabular-nums)。Web フォントは読み込まない
+- Type: 本文は OS の明朝体、名前と操作は OS のゴシック体。数字は tabular-nums(等幅フォントは使わない)。Web フォントは読み込まない
 - Keep: ワードマーク「simpleNote」(太字のゴシック)、空色のアクセント
-- Style: monochrome on web(一般用ページのみ。管理画面は対象外), 2026-12-04
+- Style: ペラ(200字詰め原稿用紙。frontend-design で作成)on web(一般用ページのみ。管理画面は対象外), 2026-12-04。トークンは app/globals.css
 
 ## Accepted
 - (なし)

@@ -16,6 +16,7 @@
  */
 import { countGraphemes, MAX_IMAGES_PER_POST, MAX_POST_LENGTH } from "@app/shared";
 import { useEffect, useRef, useState } from "react";
+import { GenkoMeter } from "@/components/genko-meter";
 import { LoadingOverlay } from "@/components/loading-overlay";
 import { errorMessage } from "@/lib/fetcher";
 import { type ResizedImage, resizeImage } from "@/lib/image-resize";
@@ -128,7 +129,7 @@ export function PostDialog({
         if (e.target === e.currentTarget && !sending) onClose();
       }}
       // 小さい画面では上寄せにして、キーボードが出ても入力欄が隠れないようにする
-      className="mx-auto mt-[8vh] w-[calc(100%-2rem)] max-w-xl rounded border border-neutral-950 bg-white p-0 text-neutral-950 backdrop:bg-neutral-950/40"
+      className="mx-auto mt-[8vh] w-[calc(100%-2rem)] max-w-xl rounded border border-ink bg-white p-0 text-ink backdrop:bg-ink/40"
     >
       {/* 送信中の表示はダイアログの中に出す(ダイアログの外は top layer の下になり、見えないため) */}
       {sending && <LoadingOverlay label="投稿中…" container={dialogRef.current} />}
@@ -146,7 +147,7 @@ export function PostDialog({
           <button
             type="button"
             onClick={onClose}
-            className="-mr-2 min-h-8 px-2 text-sm text-neutral-600 hover:text-neutral-950 hover:underline"
+            className="-mr-2 min-h-8 px-2 text-sm text-ink-muted hover:text-ink hover:underline"
           >
             閉じる
           </button>
@@ -162,7 +163,7 @@ export function PostDialog({
           placeholder="いまなにしてる？"
           aria-label="投稿の本文"
           rows={5}
-          className="w-full resize-none rounded border border-neutral-300 p-3 text-base leading-relaxed focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+          className="w-full resize-none rounded border border-rule-strong p-3 font-mincho text-base leading-[1.8] text-ink placeholder:text-ink-muted focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
         />
 
         {images.length > 0 && (
@@ -188,12 +189,23 @@ export function PostDialog({
           </div>
         )}
 
+        {/* 字数: 200 マスの原稿用紙と「残り N 字」。読み上げは数字のほうで伝える */}
+        <div className="mt-3 flex items-end gap-4">
+          <GenkoMeter used={MAX_POST_LENGTH - remaining} />
+          <p
+            aria-live="polite"
+            className={`shrink-0 text-sm tabular-nums ${remaining < 0 ? "font-bold text-shu" : remaining <= 20 ? "font-bold text-ink" : "text-ink-muted"}`}
+          >
+            {remaining < 0 ? `${-remaining} 字超過` : `残り ${remaining} 字`}
+          </p>
+        </div>
+
         <div className="mt-3 flex items-center justify-between">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={images.length >= MAX_IMAGES_PER_POST || processing}
-            className="rounded border border-neutral-950 px-3 py-1 text-sm hover:bg-neutral-100 disabled:opacity-40"
+            className="rounded border border-ink px-3 py-1 text-sm hover:bg-rule/25 disabled:opacity-40"
           >
             {processing ? "画像を処理中…" : `画像 (${images.length}/${MAX_IMAGES_PER_POST})`}
           </button>
@@ -205,26 +217,18 @@ export function PostDialog({
             hidden
             onChange={(e) => addImages(e.target.files)}
           />
-          <div className="flex items-center gap-3">
-            <span
-              // 残りが少ないときも色を増やさず、太字で知らせる(0 未満は赤)
-              className={`font-mono text-sm tabular-nums ${remaining < 0 ? "font-bold text-red-700" : remaining <= 20 ? "font-bold text-neutral-950" : "text-neutral-600"}`}
-            >
-              {remaining}
-            </span>
-            <button
-              type="submit"
-              disabled={!canSubmit}
-              className="rounded bg-sky-700 px-5 py-1.5 font-bold text-white hover:bg-sky-800 disabled:opacity-40"
-            >
-              {sending ? "投稿中…" : "投稿する"}
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            className="rounded bg-sky-700 px-5 py-1.5 font-bold text-white hover:bg-sky-800 disabled:opacity-40"
+          >
+            {sending ? "投稿中…" : "投稿する"}
+          </button>
         </div>
 
-        {imageError && <p className="mt-2 text-sm text-red-700">{imageError}</p>}
+        {imageError && <p className="mt-2 text-sm text-shu">{imageError}</p>}
         {createPost.error && (
-          <p className="mt-2 text-sm text-red-700">{errorMessage(createPost.error, "投稿")}</p>
+          <p className="mt-2 text-sm text-shu">{errorMessage(createPost.error, "投稿")}</p>
         )}
       </form>
     </dialog>

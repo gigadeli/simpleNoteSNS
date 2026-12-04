@@ -38,23 +38,23 @@ export function CommentSection({ postId }: { postId: string }) {
 
   return (
     // 箱で囲まず、左の線と字下げで「この投稿へのコメント」だと示す
-    <div className="mt-2 border-l-2 border-neutral-200 pl-3 text-sm">
-      {status === "pending" && <p className="text-neutral-600">読み込み中…</p>}
-      {status === "error" && <p className="text-red-700">コメントを読み込めませんでした</p>}
+    <div className="mt-2 border-l-2 border-rule pl-3 text-sm">
+      {status === "pending" && <p className="text-ink-muted">読み込み中…</p>}
+      {status === "error" && <p className="text-shu">コメントを読み込めませんでした</p>}
 
       {comments.length > 0 && (
         <ul className="space-y-2">
           {comments.map((c) => (
             <li key={c.id}>
-              <div className="flex items-center gap-2 text-xs text-neutral-600">
+              <div className="flex items-center gap-2 text-xs text-ink-muted">
                 <UserLink user={c.author} />
-                <span className="font-mono tabular-nums">
+                <span className="ml-auto tabular-nums">
                   <RelativeTime ms={c.createdAt} />
                 </span>
                 {session.user?.id === c.author.id && (
                   <button
                     type="button"
-                    className="-my-1 -mr-2 ml-auto inline-flex min-h-8 items-center px-2 hover:text-red-700"
+                    className="-my-1 -mr-2 inline-flex min-h-8 items-center px-2 hover:text-shu"
                     onClick={() => {
                       if (confirm("このコメントを削除しますか？")) deleteComment.mutate(c.id);
                     }}
@@ -63,20 +63,22 @@ export function CommentSection({ postId }: { postId: string }) {
                   </button>
                 )}
               </div>
-              <p className="whitespace-pre-wrap break-words">{c.body}</p>
+              <p className="whitespace-pre-wrap break-words font-mincho leading-[1.8] text-ink">
+                {c.body}
+              </p>
             </li>
           ))}
         </ul>
       )}
       {status === "success" && comments.length === 0 && (
-        <p className="text-neutral-600">まだコメントはありません</p>
+        <p className="text-ink-muted">まだコメントはありません</p>
       )}
       {hasNextPage && (
         <button
           type="button"
           onClick={() => fetchNextPage()}
           disabled={isFetchingNextPage}
-          className="mt-2 font-bold text-neutral-950 underline underline-offset-2 hover:no-underline"
+          className="mt-2 font-bold text-ink underline underline-offset-2 hover:no-underline"
         >
           {isFetchingNextPage ? "読み込み中…" : "さらに表示"}
         </button>
@@ -94,10 +96,10 @@ export function CommentSection({ postId }: { postId: string }) {
           onChange={(e) => setBody(e.target.value)}
           placeholder="コメントを書く…"
           aria-label="コメント"
-          className="min-w-0 flex-1 rounded border border-neutral-300 bg-white px-3 py-1.5 outline-none focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20"
+          className="min-w-0 flex-1 rounded border border-rule-strong bg-white px-3 py-1.5 outline-none focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20"
         />
         <span
-          className={`font-mono text-xs tabular-nums ${remaining < 0 ? "font-bold text-red-700" : "text-neutral-600"}`}
+          className={`text-xs tabular-nums ${remaining < 0 ? "font-bold text-shu" : "text-ink-muted"}`}
         >
           {remaining}
         </span>
@@ -110,7 +112,7 @@ export function CommentSection({ postId }: { postId: string }) {
         </button>
       </form>
       {createComment.error && (
-        <p className="mt-1 text-xs text-red-700">{errorMessage(createComment.error, "コメント")}</p>
+        <p className="mt-1 text-xs text-shu">{errorMessage(createComment.error, "コメント")}</p>
       )}
     </div>
   );

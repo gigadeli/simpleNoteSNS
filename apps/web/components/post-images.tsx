@@ -36,7 +36,7 @@ export function PostImages({ images }: { images: Post["images"] }) {
             key={img.url}
             type="button"
             onClick={() => open(i)}
-            className="overflow-hidden rounded border border-neutral-200"
+            className="overflow-hidden rounded border border-rule"
             aria-label={`画像 ${i + 1} を拡大`}
           >
             {/* biome-ignore lint/performance/noImgElement: static export では next/image の最適化が使えないため */}
