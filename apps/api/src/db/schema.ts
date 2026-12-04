@@ -97,7 +97,11 @@ export const reactions = sqliteTable(
     emoji: text("emoji").notNull(),
     createdAt: timestampMs("created_at").notNull(),
   },
-  (t) => [primaryKey({ columns: [t.postId, t.userId, t.emoji] })],
+  (t) => [
+    primaryKey({ columns: [t.postId, t.userId, t.emoji] }),
+    // ユーザー詳細で「付けたリアクションの数」を数えるため(主キーは post_id が先頭で使えない)
+    index("idx_reactions_user").on(t.userId),
+  ],
 );
 
 /** コメント */
@@ -115,7 +119,11 @@ export const comments = sqliteTable(
     createdAt: timestampMs("created_at").notNull(),
     deletedAt: timestampMs("deleted_at"),
   },
-  (t) => [index("idx_comments_post").on(t.postId, t.id)],
+  (t) => [
+    index("idx_comments_post").on(t.postId, t.id),
+    // ユーザー詳細で「書いたコメントの数」を数えるため
+    index("idx_comments_user").on(t.userId),
+  ],
 );
 
 /** 管理者の操作ログ */

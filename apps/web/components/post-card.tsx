@@ -8,6 +8,7 @@ import { PostImages } from "./post-images";
 import { ReactionBar } from "./reaction-bar";
 import { RelativeTime } from "./relative-time";
 import { useSession } from "./session-provider";
+import { UserLink } from "./user-link";
 
 export function PostCard({ post }: { post: Post }) {
   const session = useSession();
@@ -18,7 +19,7 @@ export function PostCard({ post }: { post: Post }) {
   return (
     <article className="border-b border-neutral-200 px-4 py-3">
       <header className="flex items-center gap-2 text-[13px]">
-        <span className="font-bold">{post.author.name}</span>
+        <UserLink user={post.author} />
         <span className="font-mono text-neutral-600 tabular-nums">
           · <RelativeTime ms={post.createdAt} />
         </span>

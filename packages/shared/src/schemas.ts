@@ -164,3 +164,19 @@ export const createCommentResponseSchema = z.object({
   commentCount: z.number(), // 更新後のコメント数
 });
 export type CreateCommentResponse = z.infer<typeof createCommentResponseSchema>;
+
+// ─────────────────────────────────────────────
+// ユーザー詳細
+// ─────────────────────────────────────────────
+
+/** GET /api/users/:id のレスポンス。件数は削除済みの投稿・コメントを含めない */
+export const userProfileResponseSchema = z.object({
+  user: publicUserSchema,
+  counts: z.object({
+    posts: z.number(), // 投稿した数
+    comments: z.number(), // 書いたコメントの数
+    reactionsGiven: z.number(), // ほかの投稿に付けたリアクションの数
+    reactionsReceived: z.number(), // 自分の投稿に付いたリアクションの数
+  }),
+});
+export type UserProfileResponse = z.infer<typeof userProfileResponseSchema>;

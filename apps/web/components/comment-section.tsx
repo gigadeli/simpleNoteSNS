@@ -10,6 +10,7 @@ import { useComments, useCreateComment, useDeleteComment } from "@/lib/comments"
 import { errorMessage } from "@/lib/fetcher";
 import { RelativeTime } from "./relative-time";
 import { useSession } from "./session-provider";
+import { UserLink } from "./user-link";
 
 export function CommentSection({ postId }: { postId: string }) {
   const session = useSession();
@@ -46,7 +47,7 @@ export function CommentSection({ postId }: { postId: string }) {
           {comments.map((c) => (
             <li key={c.id}>
               <div className="flex items-center gap-2 text-xs text-neutral-600">
-                <span className="font-bold text-neutral-950">{c.author.name}</span>
+                <UserLink user={c.author} />
                 <span className="font-mono tabular-nums">
                   <RelativeTime ms={c.createdAt} />
                 </span>

@@ -22,6 +22,7 @@ import { meRoute } from "./routes/me";
 import { postsRoute } from "./routes/posts";
 import { reactionsRoute } from "./routes/reactions";
 import { sessionRoute } from "./routes/session";
+import { usersRoute } from "./routes/users";
 import type { AppEnv, Bindings } from "./types";
 
 const app = new Hono<AppEnv>()
@@ -51,7 +52,8 @@ const routes = app
   // マウント先のパスに :id を含めると、子のルートからも c.req.param("id") で取れる
   .route("/posts/:id/reactions", reactionsRoute)
   .route("/posts/:id/comments", postCommentsRoute)
-  .route("/comments", commentsRoute);
+  .route("/comments", commentsRoute)
+  .route("/users", usersRoute);
 
 // 管理画面のページは一般用の Worker では見せない(管理者用 Worker でだけ配信する)
 app.get("/admin", (c) => c.text("Not Found", 404));
