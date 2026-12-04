@@ -22,7 +22,7 @@ export function TimelineFilterBar({
   };
 
   return (
-    <section aria-label="絞り込み" className="space-y-2 border-b border-rule px-4 py-3">
+    <section aria-label="絞り込み" className="space-y-3 border-b border-neutral-200 px-4 py-4">
       {/* <search> は「検索の入力欄」を表す要素(role="search" と同じ意味) */}
       <search>
         <form
@@ -43,11 +43,11 @@ export function TimelineFilterBar({
             placeholder="本文で検索"
             aria-label="本文で検索"
             enterKeyHint="search"
-            className="min-w-0 flex-1 rounded border border-rule-strong px-3 py-1.5 text-sm focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 focus:outline-none"
+            className="min-w-0 flex-1 rounded-full bg-neutral-100 px-4 py-2 text-sm placeholder:text-neutral-500 focus:bg-white focus:ring-1 focus:ring-black"
           />
           <button
             type="submit"
-            className="rounded border border-ink px-3 py-1.5 text-sm font-bold hover:bg-rule/25"
+            className="rounded-full bg-black px-4 py-2 text-sm font-bold text-white hover:bg-neutral-800"
           >
             検索
           </button>
@@ -71,8 +71,10 @@ export function TimelineFilterBar({
           aria-label="期間"
           value={filter.period ?? ""}
           onChange={(e) => set({ period: (e.target.value || undefined) as TimelinePeriod })}
-          className={`min-h-8 rounded border px-2 ${
-            filter.period ? "border-ink bg-ink text-white" : "border-rule-strong bg-white text-ink"
+          className={`min-h-8 rounded-full border px-3 ${
+            filter.period
+              ? "border-black bg-black text-white"
+              : "border-neutral-300 bg-white text-black hover:border-black"
           }`}
         >
           <option value="">すべての期間</option>
@@ -86,7 +88,7 @@ export function TimelineFilterBar({
           <button
             type="button"
             onClick={() => onChange({})}
-            className="ml-auto min-h-8 px-1 text-ink underline underline-offset-2"
+            className="ml-auto min-h-8 px-1 text-neutral-500 underline underline-offset-2 hover:text-black"
           >
             条件をクリア
           </button>
@@ -111,10 +113,10 @@ function Toggle({
       type="button"
       aria-pressed={pressed}
       onClick={onClick}
-      className={`min-h-8 rounded border px-3 ${
+      className={`min-h-8 rounded-full border px-3 ${
         pressed
-          ? "border-ink bg-ink text-white"
-          : "border-rule-strong bg-white text-ink hover:bg-rule/25"
+          ? "border-black bg-black text-white"
+          : "border-neutral-300 bg-white text-black hover:border-black"
       }`}
     >
       {children}

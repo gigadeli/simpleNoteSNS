@@ -10,14 +10,15 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
+import { UserGlyph } from "@/components/user-glyph";
 import { errorCode } from "@/lib/fetcher";
 import { useUserProfile } from "@/lib/users";
 
 export default function UserPage() {
   return (
-    <main className="mx-auto min-h-[calc(100dvh-3.5rem)] max-w-xl md:border-x md:border-rule">
-      <div className="border-b border-rule px-4 py-3 text-sm">
-        <Link href="/" className="text-ink-muted hover:text-ink hover:underline">
+    <main className="mx-auto min-h-[calc(100dvh-3.5rem)] max-w-xl bg-white">
+      <div className="border-b border-neutral-200 px-4 py-3 text-sm">
+        <Link href="/" className="text-neutral-500 hover:text-black hover:underline">
           ← タイムラインへ戻る
         </Link>
       </div>
@@ -29,7 +30,7 @@ export default function UserPage() {
 }
 
 function Loading() {
-  return <p className="p-6 text-center text-ink-muted">読み込み中…</p>;
+  return <p className="p-6 text-center text-neutral-500">読み込み中…</p>;
 }
 
 function UserProfile() {
@@ -40,7 +41,7 @@ function UserProfile() {
     return (
       <div className="p-6 text-center">
         <h1 className="font-bold">ユーザーが見つかりません</h1>
-        <p className="mt-1 text-sm text-ink-muted">URL が正しいか確かめてください</p>
+        <p className="mt-1 text-sm text-neutral-500">URL が正しいか確かめてください</p>
       </div>
     );
   }
@@ -48,12 +49,12 @@ function UserProfile() {
   if (status === "error") {
     return (
       <div role="alert" className="p-6 text-center">
-        <p className="text-shu">ユーザーの情報を読み込めませんでした</p>
+        <p className="text-red-700">ユーザーの情報を読み込めませんでした</p>
         <button
           type="button"
           onClick={() => refetch()}
           disabled={isRefetching}
-          className="mt-3 rounded border border-ink bg-white px-4 py-1.5 text-sm font-bold hover:bg-rule/25 disabled:opacity-40"
+          className="mt-3 rounded-full border border-black bg-white px-4 py-1.5 text-sm font-bold hover:bg-neutral-100 disabled:opacity-40"
         >
           {isRefetching ? "読み込み中…" : "もう一度読み込む"}
         </button>
@@ -64,32 +65,40 @@ function UserProfile() {
   const { user, counts } = data;
   const joined = new Date(user.createdAt);
   return (
-    <section className="px-4 py-5">
-      <h1 className="text-xl font-bold">{user.name}</h1>
-      <p className="mt-1 text-[13px] text-ink-muted">
-        <time dateTime={joined.toISOString()} className="tabular-nums">
-          {joined.toLocaleDateString("ja-JP")}
-        </time>{" "}
-        から利用
-      </p>
+    <section>
+      {/* 黒い面に大きな印と名前。ヘッダーの黒とつながり、この人のページだと一目で分かる */}
+      <div className="flex items-center gap-4 bg-black px-4 py-6 text-white">
+        <UserGlyph id={user.id} size={72} />
+        <div className="min-w-0">
+          <h1 className="truncate text-3xl font-black tracking-tight">{user.name}</h1>
+          <p className="mt-1 text-[13px] text-neutral-400">
+            <time dateTime={joined.toISOString()} className="tabular-nums">
+              {joined.toLocaleDateString("ja-JP")}
+            </time>{" "}
+            から利用
+          </p>
+        </div>
+      </div>
 
-      {/* 数字は等幅でそろえる。枠のカードは使わず、線で区切る */}
-      <dl className="mt-5 grid grid-cols-2 border-t border-l border-rule sm:grid-cols-4">
+      {/* 件数は縦線で区切って横に並べる(狭い画面では2列×2行)。数字を大きく、名前を小さく */}
+      <dl className="grid grid-cols-2 border-b border-neutral-200 sm:grid-cols-4">
         <Count label="投稿" value={counts.posts} />
         <Count label="コメント" value={counts.comments} />
         <Count label="付けたリアクション" value={counts.reactionsGiven} />
         <Count label="もらったリアクション" value={counts.reactionsReceived} />
       </dl>
-      <p className="mt-2 text-xs text-ink-muted">削除された投稿とコメントは数えていません</p>
+      <p className="px-4 py-3 text-xs text-neutral-500">削除された投稿とコメントは数えていません</p>
     </section>
   );
 }
 
 function Count({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex flex-col-reverse gap-1 border-r border-b border-rule px-3 py-3">
-      <dt className="text-xs text-ink-muted">{label}</dt>
-      <dd className="text-2xl font-bold tabular-nums">{value.toLocaleString("ja-JP")}</dd>
+    <div className="flex flex-col-reverse gap-1 px-4 py-4 border-neutral-200 odd:border-r sm:not-last:border-r [&:nth-child(-n+2)]:border-b sm:[&:nth-child(-n+2)]:border-b-0">
+      <dt className="text-xs text-neutral-500">{label}</dt>
+      <dd className="text-3xl font-black tracking-tight tabular-nums">
+        {value.toLocaleString("ja-JP")}
+      </dd>
     </div>
   );
 }

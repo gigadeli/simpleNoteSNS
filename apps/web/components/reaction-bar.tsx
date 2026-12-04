@@ -56,10 +56,8 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
             aria-pressed={mine}
             aria-label={`${emoji} ${post.reactionCounts[emoji]}件${mine ? "(リアクション済み)" : ""}`}
             // 自分が付けたものは黒地に白(色だけに頼らず、地の濃さで区別する)
-            className={`flex items-center gap-1 rounded border px-2 py-0.5 text-sm ${
-              mine
-                ? "border-ink bg-ink text-white"
-                : "border-rule-strong bg-white text-ink hover:bg-rule/25"
+            className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm font-medium ${
+              mine ? "bg-black text-white" : "bg-neutral-100 text-black hover:bg-neutral-200"
             }`}
           >
             <span>{emoji}</span>
@@ -76,12 +74,13 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
             onClick={() => setPickerOpen((v) => !v)}
             aria-expanded={pickerOpen}
             aria-label="リアクションを付ける"
-            className="rounded border border-dashed border-rule-strong px-2 py-0.5 text-sm text-ink-muted hover:bg-rule/25"
+            className="flex h-7 w-7 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-black"
           >
             ＋
           </button>
           {pickerOpen && (
-            <div className="absolute bottom-full left-0 z-20 mb-1 flex gap-1 rounded border border-ink bg-white px-1 py-1">
+            // 一覧より上に浮くので、黒い面にして白い地から切り離す
+            <div className="absolute bottom-full left-0 z-20 mb-2 flex gap-0.5 rounded-full bg-black p-1">
               {REACTIONS.map((emoji) => (
                 <button
                   key={emoji}
@@ -91,8 +90,8 @@ export function ReactionBar({ post, canReact }: { post: Post; canReact: boolean 
                     setPickerOpen(false);
                   }}
                   aria-label={emoji}
-                  className={`rounded px-1 text-xl hover:bg-rule/25 ${
-                    post.myReactions.includes(emoji) ? "bg-rule/50" : ""
+                  className={`flex h-9 w-9 items-center justify-center rounded-full text-xl hover:bg-white/20 focus-visible:outline-white ${
+                    post.myReactions.includes(emoji) ? "bg-white/30" : ""
                   }`}
                 >
                   {emoji}

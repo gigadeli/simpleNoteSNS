@@ -12,10 +12,10 @@ Visits: on
 匿名の利用者が、スマホ片手のすき間時間に流し読みし、ときどき一言書く(推定。未確認)
 
 ## Brand
-- Color: 空色(Tailwind sky)。白文字のボタンでは sky-700 を使う(コントラストのため)
-- Type: 本文は OS の明朝体、名前と操作は OS のゴシック体。数字は tabular-nums(等幅フォントは使わない)。Web フォントは読み込まない
-- Keep: ワードマーク「simpleNote」(太字のゴシック)、空色のアクセント
-- Style: ペラ(200字詰め原稿用紙。frontend-design で作成)on web(一般用ページのみ。管理画面は対象外), 2026-12-04。トークンは app/globals.css
+- Color: なし(白黒と灰色。色はエラーの赤 red-700 だけ)。2026-12-04 にユーザーの指示で空色をやめた
+- Type: OS 標準のゴシック体。数字は tabular-nums で桁をそろえる(等幅フォントは使わない)。Web フォントは読み込まない
+- Keep: ワードマーク「simpleNote」(太字のゴシック)、ユーザーの印(user-glyph.tsx の白黒の模様)
+- Style: monochrome on web(黒い帯・ユーザーの印・角丸の階層。一般用ページのみ。管理画面は対象外), 2026-12-04
 
 ## Accepted
 - (なし)

@@ -58,13 +58,13 @@ export function LoadingOverlay({
       ref={ref}
       role="status"
       aria-live="polite"
-      className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-white/70 backdrop-blur-sm"
+      className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-white/80 backdrop-blur-md"
     >
       <span
         aria-hidden="true"
-        className="h-10 w-10 animate-spin rounded-full border-4 border-rule border-t-sky-700"
+        className="h-10 w-10 motion-safe:animate-spin rounded-full border-4 border-neutral-200 border-t-black"
       />
-      <span className="text-sm font-bold text-ink">{label}</span>
+      <span className="text-sm font-bold text-black">{label}</span>
     </div>,
     container ?? document.body,
   );

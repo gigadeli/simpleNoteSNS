@@ -2,38 +2,43 @@
 @import "tailwindcss";
 
 /*
- * 一般用ページの見た目: 「ペラ」(2026-12-04)
+ * 一般用ページの見た目: モノクロ(2026-12-04 改訂)
  *
- * 投稿の上限 200 字は、脚本家が使う 200 字詰め原稿用紙(通称ペラ)1枚と同じ。
- * 紙・インク・原稿用紙の罫・添削の朱筆を、そのまま色と線の役割にする。
- * 管理画面(app/admin)はこのスタイルの対象外で、Tailwind 標準の色のまま。
+ * 黒と白の強い対比を土台に、灰色の段階で奥行きを出す。色を使うのはエラーの赤だけ。
+ * 匿名の SNS なので顔写真はない。代わりに、ユーザーごとに白黒の「印」(components/user-glyph.tsx)を
+ * 描き、それを唯一の飾りにする。ほかの要素は静かに保つ。
+ * 管理画面(app/admin)はこのスタイルの対象外。
  *
- * 色(下の @theme で定義。text-ink / border-rule などのクラスで使う)
- *   紙              : white      … 地。生成りにはしない
- *   ink             : #1E2A3A    … 本文。万年筆のブルーブラック(白地で 14.5:1)
- *   ink-muted       : #5B6778    … 時刻・件数などの補助の文字(白地で 5.7:1)
- *   rule            : #B9D3BE    … 原稿用紙の緑の罫。区切り線と字数メーターのマスだけ(飾りの線なので 1.6:1 でよい)
- *   rule-strong     : #6F9478    … 入力欄とボタンの枠(見分けられる必要があるので 3.4:1)
- *   sky-700         : #0369A1    … 投稿などの主要なボタンとフォーカスだけ(ブランドの空色。白文字で 5.9:1)
- *   shu             : #C8452D    … 字数超過とエラー。添削の朱(白地で 4.8:1)
- *   押した状態      : ink の地に白 … 自分が付けたリアクション、オンの絞り込み
- * 書体(Web フォントは読み込まない。OS の書体を使う)
- *   本文            : 明朝(font-mincho)。16px、行間 1.8(明朝はゴシックより行間を広めに)
- *   名前・操作・見出し: OS のゴシック(Tailwind の font-sans のまま)
- *   数字            : 書体はそのまま、tabular-nums で桁だけそろえる(等幅フォントにはしない)
- * 形
- *   角の丸み        : rounded(4px)。影は使わない(重なりは罫で示す)
- *   名前と時刻      : 名前は左、時刻は右端にそろえる(中黒でつながない)
+ * 色
+ *   black       #000000  … ヘッダーの帯、主要なボタン、本文、押した状態の地
+ *   white       #FFFFFF  … 本文の列の地
+ *   canvas      #EDEDED  … 列の外側の地(広い画面で列を浮かせる)
+ *   line        neutral-200 … 区切り線
+ *   muted       neutral-500 … 時刻・件数など(白地で 4.7:1)
+ *   エラー      red-700  … 色はこれだけ
+ * 形(角の丸みは階層で変える。全部同じにしない)
+ *   ボタン・チップ: rounded-full / 画像: rounded-xl / ダイアログ: rounded-2xl / 印: rounded-md
+ *   影は「ページより上に浮くもの」(投稿ボタンとダイアログ)だけに付ける
+ * 文字(Web フォントは読み込まない)
+ *   OS のゴシック体。本文 16px・太さ 500・行間 1.75。名前は太字、時刻は細く小さく
+ *   数字は tabular-nums で桁をそろえる(等幅フォントは使わない)
+ * 動き
+ *   回転・点滅・拡大などは motion-safe: を付け、動きを減らす設定の人には出さない
  */
 @theme {
-  --color-ink: #1e2a3a;
-  --color-ink-muted: #5b6778;
-  --color-rule: #b9d3be;
-  --color-rule-strong: #6f9478;
-  --color-shu: #c8452d;
-  --font-mincho:
-    "Yu Mincho", YuMincho, "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Noto Serif JP",
-    "BIZ UDPMincho", serif;
+  --color-canvas: #ededed;
+}
+
+/*
+ * キーボードで移動したときのフォーカス表示は、どの要素も黒い外枠でそろえる。
+ * @layer base に入れる: レイヤーの外に書くと Tailwind のクラス(utilities レイヤー)より常に強くなり、
+ * 黒い帯の上で白にする focus-visible:outline-white などが効かなくなるため
+ */
+@layer base {
+  :where(a, button, input, select, textarea, summary):focus-visible {
+    outline: 2px solid #000;
+    outline-offset: 2px;
+  }
 }
 
 /* モーダルのダイアログを開いている間は、後ろのページをスクロールさせない */

@@ -12,8 +12,8 @@ import { SessionProvider } from "@/components/session-provider";
 export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <SessionProvider>
-      {/* 一般用ページは白い地(管理画面は app/layout.tsx の薄いグレーのまま) */}
-      <div className="min-h-dvh bg-white text-ink">
+      {/* 列の外は薄い灰色(canvas)、列そのものは白。広い画面で本文の列が浮いて見える */}
+      <div className="min-h-dvh bg-canvas text-black">
         <Header />
         {children}
       </div>

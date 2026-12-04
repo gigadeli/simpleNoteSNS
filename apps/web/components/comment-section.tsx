@@ -10,6 +10,7 @@ import { useComments, useCreateComment, useDeleteComment } from "@/lib/comments"
 import { errorMessage } from "@/lib/fetcher";
 import { RelativeTime } from "./relative-time";
 import { useSession } from "./session-provider";
+import { UserGlyph } from "./user-glyph";
 import { UserLink } from "./user-link";
 
 export function CommentSection({ postId }: { postId: string }) {
@@ -38,23 +39,24 @@ export function CommentSection({ postId }: { postId: string }) {
 
   return (
     // 箱で囲まず、左の線と字下げで「この投稿へのコメント」だと示す
-    <div className="mt-2 border-l-2 border-rule pl-3 text-sm">
-      {status === "pending" && <p className="text-ink-muted">読み込み中…</p>}
-      {status === "error" && <p className="text-shu">コメントを読み込めませんでした</p>}
+    <div className="mt-3 rounded-xl bg-neutral-50 p-3 text-sm">
+      {status === "pending" && <p className="text-neutral-500">読み込み中…</p>}
+      {status === "error" && <p className="text-red-700">コメントを読み込めませんでした</p>}
 
       {comments.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {comments.map((c) => (
             <li key={c.id}>
-              <div className="flex items-center gap-2 text-xs text-ink-muted">
+              <div className="flex items-center gap-2 text-xs text-neutral-500">
+                <UserGlyph id={c.author.id} size={20} />
                 <UserLink user={c.author} />
-                <span className="ml-auto tabular-nums">
+                <span className="tabular-nums">
                   <RelativeTime ms={c.createdAt} />
                 </span>
                 {session.user?.id === c.author.id && (
                   <button
                     type="button"
-                    className="-my-1 -mr-2 inline-flex min-h-8 items-center px-2 hover:text-shu"
+                    className="-my-1 -mr-2 ml-auto inline-flex min-h-8 items-center px-2 hover:text-red-700"
                     onClick={() => {
                       if (confirm("このコメントを削除しますか？")) deleteComment.mutate(c.id);
                     }}
@@ -63,22 +65,20 @@ export function CommentSection({ postId }: { postId: string }) {
                   </button>
                 )}
               </div>
-              <p className="whitespace-pre-wrap break-words font-mincho leading-[1.8] text-ink">
-                {c.body}
-              </p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words pl-7 text-black">{c.body}</p>
             </li>
           ))}
         </ul>
       )}
       {status === "success" && comments.length === 0 && (
-        <p className="text-ink-muted">まだコメントはありません</p>
+        <p className="text-neutral-500">まだコメントはありません</p>
       )}
       {hasNextPage && (
         <button
           type="button"
           onClick={() => fetchNextPage()}
           disabled={isFetchingNextPage}
-          className="mt-2 font-bold text-ink underline underline-offset-2 hover:no-underline"
+          className="mt-2 font-bold text-black underline underline-offset-2 hover:no-underline"
         >
           {isFetchingNextPage ? "読み込み中…" : "さらに表示"}
         </button>
@@ -96,23 +96,23 @@ export function CommentSection({ postId }: { postId: string }) {
           onChange={(e) => setBody(e.target.value)}
           placeholder="コメントを書く…"
           aria-label="コメント"
-          className="min-w-0 flex-1 rounded border border-rule-strong bg-white px-3 py-1.5 outline-none focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20"
+          className="min-w-0 flex-1 rounded-full border border-neutral-200 bg-white px-4 py-1.5 focus:border-black focus:outline-none focus:ring-1 focus:ring-black"
         />
         <span
-          className={`text-xs tabular-nums ${remaining < 0 ? "font-bold text-shu" : "text-ink-muted"}`}
+          className={`text-xs tabular-nums ${remaining < 0 ? "font-bold text-red-700" : "text-neutral-500"}`}
         >
           {remaining}
         </span>
         <button
           type="submit"
           disabled={!canSubmit}
-          className="rounded bg-sky-700 px-3 py-1.5 font-bold text-white hover:bg-sky-800 disabled:opacity-40"
+          className="rounded-full bg-black px-4 py-1.5 font-bold text-white hover:bg-neutral-800 disabled:bg-neutral-300"
         >
           送信
         </button>
       </form>
       {createComment.error && (
-        <p className="mt-1 text-xs text-shu">{errorMessage(createComment.error, "コメント")}</p>
+        <p className="mt-1 text-xs text-red-700">{errorMessage(createComment.error, "コメント")}</p>
       )}
     </div>
   );

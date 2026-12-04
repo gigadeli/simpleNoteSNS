@@ -1,17 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useSession } from "./session-provider";
+import { UserGlyph } from "./user-glyph";
 
 export function Header() {
   const session = useSession();
 
   return (
-    <header className="sticky top-0 z-10 border-b border-rule bg-white/90 backdrop-blur">
+    // 黒い帯。ページでいちばん強い黒をここに置き、下の白い列との対比で全体を締める
+    <header className="sticky top-0 z-10 bg-black text-white">
       <div className="mx-auto flex h-14 max-w-xl items-center justify-between gap-3 px-4">
-        <Link href="/" className="text-lg font-bold">
+        <Link href="/" className="text-xl font-black tracking-tight focus-visible:outline-white">
           simpleNote
         </Link>
-        <span className="flex items-center gap-2 text-sm text-ink-muted">
+        <span className="flex items-center gap-2 text-sm text-neutral-300">
+          {session.user && <UserGlyph id={session.user.id} size={24} />}
           {session.user && (
             // エラー表示と並ぶと狭い画面では収まらないので、そのときは名前を sm 以上でだけ出す
             <span
@@ -19,8 +22,8 @@ export function Header() {
                 session.status === "ready"
                   ? undefined
                   : session.status === "error"
-                    ? "hidden text-ink-muted sm:inline"
-                    : "text-ink-muted"
+                    ? "hidden text-neutral-400 sm:inline"
+                    : "text-neutral-400"
               }
             >
               {session.user.name}
@@ -30,11 +33,12 @@ export function Header() {
             // 名前がキャッシュから出せても、確認に失敗している間はリアクションもコメントもできない。
             // そのことと、やり直す手段をここで見せる
             <span role="alert" className="flex items-center gap-2 whitespace-nowrap">
-              <span className="text-shu">接続エラー</span>
+              {/* 黒地なので明るい赤(黒地で 7:1)。白地で使う red-700 では読みにくい */}
+              <span className="text-red-400">接続エラー</span>
               <button
                 type="button"
                 onClick={session.retry}
-                className="rounded border border-ink px-3 py-1 font-bold text-ink hover:bg-rule/25"
+                className="rounded-full border border-white px-3 py-1 font-bold text-white hover:bg-white/10 focus-visible:outline-white"
               >
                 再接続
               </button>
@@ -43,7 +47,7 @@ export function Header() {
             !session.user && (
               <span
                 aria-hidden="true"
-                className="inline-block h-4 w-24 animate-pulse rounded bg-rule/50"
+                className="inline-block h-4 w-24 motion-safe:animate-pulse rounded-full bg-neutral-800"
               />
             )
           )}

@@ -18,11 +18,11 @@ export default function HomePage() {
   const [composing, setComposing] = useState(false);
 
   return (
-    // 広い画面では、左右の細い線で本文の列の範囲を示す(カードや影の代わり)
-    <main className="mx-auto min-h-[calc(100dvh-3.5rem)] max-w-xl pb-24 md:border-x md:border-rule">
+    // 白い列。外側の灰色(canvas)との差で範囲が分かるので、枠線は付けない
+    <main className="mx-auto min-h-[calc(100dvh-3.5rem)] max-w-xl bg-white pb-24">
       <h1 className="sr-only">タイムライン</h1>
 
-      <Suspense fallback={<p className="p-6 text-center text-ink-muted">読み込み中…</p>}>
+      <Suspense fallback={<p className="p-6 text-center text-neutral-500">読み込み中…</p>}>
         <FilteredTimeline />
       </Suspense>
 
@@ -31,8 +31,8 @@ export default function HomePage() {
         onClick={() => setComposing(true)}
         aria-label="投稿する"
         aria-haspopup="dialog"
-        // 影は使わず、白い縁取り(ring)で下の投稿と分ける
-        className="fixed right-6 bottom-6 flex h-14 w-14 items-center justify-center rounded bg-sky-700 text-3xl text-white ring-4 ring-white hover:bg-sky-800"
+        // ページより上に浮くものなので、影を付ける(影を使うのはこれとダイアログだけ)
+        className="fixed right-5 bottom-5 flex h-14 w-14 items-center justify-center rounded-full bg-black text-3xl leading-none text-white shadow-[0_10px_30px_-6px_rgba(0,0,0,0.45)] motion-safe:transition-transform motion-safe:hover:scale-105 motion-safe:active:scale-95"
       >
         ＋
       </button>
