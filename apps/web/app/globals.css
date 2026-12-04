@@ -19,3 +19,8 @@
  *   本文 15px / 行間 1.625、名前・時刻 13px
  *   数字(時刻・件数・残り文字数)は等幅(font-mono + tabular-nums)。フォントは新しく読み込まない
  */
+
+/* モーダルのダイアログを開いている間は、後ろのページをスクロールさせない */
+html:has(dialog[open]:modal) {
+  overflow: hidden;
+}

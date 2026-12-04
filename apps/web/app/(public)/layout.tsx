@@ -1,9 +1,8 @@
 /**
- * 一般用ページ(/ と /post)の共通レイアウト。
+ * 一般用ページ(/)の共通レイアウト。投稿は / の上に開くダイアログで行う。
  *
  * フォルダ名の (public) は「ルートグループ」: 丸かっこで囲んだフォルダ名は URL に含まれない。
  *   app/(public)/page.tsx       → /
- *   app/(public)/post/page.tsx  → /post
  * URL を変えずに、一般用ページと管理画面(app/admin)とでレイアウトを分けるために使っている。
  */
 import type { ReactNode } from "react";

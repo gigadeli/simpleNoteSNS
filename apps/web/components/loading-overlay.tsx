@@ -12,11 +12,22 @@
  * Turnstile のチェックボックスは、送信の処理中に body の直下へ追加される(z-50)。
  * その枠(data-turnstile の付いた要素)には inert を付けず、板は z-40 にしているので、
  * チェックボックスが出たときはその上に出て押せる。
+ *
+ * container: モーダルの <dialog> の中で使うときに渡す。<dialog> は top layer という
+ * ほかの要素より必ず上の層に出るので、body に置いた板はその下に隠れてしまう。
+ * そこで板を <dialog> の中に置き、inert も <dialog> の中の要素にだけ付ける
+ * (ダイアログの外は、ブラウザがすでに操作できなくしている)。
  */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-export function LoadingOverlay({ label }: { label: string }) {
+export function LoadingOverlay({
+  label,
+  container,
+}: {
+  label: string;
+  container?: HTMLElement | null;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   // createPortal には document.body が要る。サーバー側(静的書き出し)では描かない
   const [mounted, setMounted] = useState(false);
@@ -28,7 +39,8 @@ export function LoadingOverlay({ label }: { label: string }) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 
     const changed: HTMLElement[] = [];
-    for (const el of Array.from(document.body.children)) {
+    const root = container ?? document.body;
+    for (const el of Array.from(root.children)) {
       if (!(el instanceof HTMLElement) || el === ref.current || el.inert) continue;
       if (el.dataset.turnstile !== undefined) continue;
       el.inert = true;
@@ -38,7 +50,7 @@ export function LoadingOverlay({ label }: { label: string }) {
     return () => {
       for (const el of changed) el.inert = false;
     };
-  }, [mounted]);
+  }, [mounted, container]);
 
   if (!mounted) return null;
   return createPortal(
@@ -54,6 +66,6 @@ export function LoadingOverlay({ label }: { label: string }) {
       />
       <span className="text-sm font-bold text-neutral-700">{label}</span>
     </div>,
-    document.body,
+    container ?? document.body,
   );
 }

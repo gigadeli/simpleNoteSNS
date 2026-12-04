@@ -64,7 +64,9 @@ export async function getTurnstileToken(action: "signup" | "post"): Promise<stri
   const container = document.createElement("div");
   container.className = "fixed bottom-4 left-1/2 z-50 -translate-x-1/2";
   container.dataset.turnstile = ""; // ローディング表示が inert を付けないための目印
-  document.body.appendChild(container);
+  // モーダルの <dialog> が開いているときは、その中に置く。外に置くと、ダイアログの下に隠れ、
+  // ブラウザがダイアログの外に付ける inert で押せなくなる
+  (document.querySelector("dialog[open]") ?? document.body).appendChild(container);
 
   let widgetId: string | undefined;
   try {
