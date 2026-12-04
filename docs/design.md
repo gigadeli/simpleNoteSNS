@@ -39,7 +39,6 @@
 | データ取得     | **TanStack Query v5**                                    | `useInfiniteQuery` で無限スクロール、楽観的更新でリアクションを即座に反映 |
 | UI             | **Tailwind CSS v4** + **shadcn/ui**                      | 2026年の定番。必要なコンポーネントだけ取り込める                          |
 | 画像保存       | **Cloudflare R2**                                        | 10GBまで無料、転送量は無料                                                |
-| Bot対策        | **Cloudflare Turnstile**                                 | 無料のCAPTCHA。ユーザー作成時と投稿時に確認する                           |
 | 管理者認証     | **Cloudflare Access**（Zero Trust Free：50ユーザーまで） | 管理用の Worker を丸ごと保護し、自前のログイン処理なしで守れる（フェーズ6で変更：3.3） |
 | レート制限     | Workers Rate Limiting binding                            | 連続投稿・スパムを防ぐ                                                    |
 | ID             | **ULID**                                                 | 時刻順に並ぶのでカーソルページングに使える                                |
@@ -61,7 +60,6 @@ flowchart LR
   B -->|/img/*| W
   W --> D1[(D1)]
   W --> R2[(R2 画像)]
-  W -->|検証| T[Turnstile]
   B -->|/admin , /api/admin/*| AW[管理用 Worker]
   AW --> D1
   AW --> R2
@@ -134,7 +132,7 @@ flowchart LR
 - R2 を使うには、無料枠の範囲内でも**支払い方法の登録が必要**（ダッシュボード → R2 Object Storage → プランの有効化）。
 - 無料枠を超えると自動で請求され、上限で止める機能はない。そのため次の対策をとる：
   1. **使用量の通知**：Billing → Notifications で、使用量に応じた通知を設定する（R2 の容量と操作回数）。
-  2. **アップロードを抑える**：画像はブラウザで約500KB以下に圧縮する。Worker 側で1枚1MBを上限にする。投稿にはレート制限と Turnstile をかける。
+  2. **アップロードを抑える**：画像はブラウザで約500KB以下に圧縮する。Worker 側で1枚1MBを上限にする。投稿にはレート制限をかける。
   3. **読み取りを抑える**：`/img/*` に immutable の `Cache-Control` を付けてブラウザにキャッシュさせる。ETag による 304 応答にも対応する。（Worker 内の Cache API は、公式ドキュメントでは「独自ドメインで動作する」とだけ書かれていて、`*.workers.dev` での動作ははっきり書かれていない。また Access で保護した Worker では使えない。そのため今は使わず、独自ドメインに移ったら改めて検討する）
   4. **バケットは非公開にする**：`r2.dev` の公開アクセスは有効にしない。配信は Worker 経由だけにする。
   5. **削除した投稿の画像は R2 からも消す**：管理者による削除・本人による削除のどちらでも消す。
@@ -248,10 +246,10 @@ CREATE TABLE ban_signals (
 
 | メソッド | パス                              | 内容                                                                                |
 | -------- | --------------------------------- | ----------------------------------------------------------------------------------- |
-| POST     | `/api/session`                    | セッションがなければユーザーを作り、Cookie を発行する（Turnstile のトークンが必要） |
+| POST     | `/api/session`                    | セッションがなければユーザーを作り、Cookie を発行する |
 | GET      | `/api/me`                         | 自分の情報                                                                          |
 | GET      | `/api/posts?cursor=&limit=20`     | タイムライン（新しい順）。`nextCursor` を返す                                       |
-| POST     | `/api/posts`                      | 投稿する（multipart：`body`、`images[]` を最大2枚、Turnstile トークン）             |
+| POST     | `/api/posts`                      | 投稿する（multipart：`body`、`images[]` を最大2枚）             |
 | DELETE   | `/api/posts/:id`                  | 自分の投稿を削除                                                                    |
 | PUT      | `/api/posts/:id/reactions/:emoji` | リアクションを付ける（何度送っても結果は同じ）                                      |
 | DELETE   | `/api/posts/:id/reactions/:emoji` | リアクションを外す                                                                  |
@@ -278,7 +276,7 @@ CREATE TABLE ban_signals (
 ```
 secureHeaders → logger → session（Cookie → user を context に入れる）
   → csrf（/api/*）
-書き込み系: requireUser → rateLimit → Turnstile（ユーザー作成・投稿） → traceUser（痕跡の記録と BAN の照合） → requireActiveUser → 入力チェック → ルート
+書き込み系: requireUser → rateLimit → traceUser（痕跡の記録と BAN の照合） → requireActiveUser → 入力チェック → ルート
 管理用 Worker の /api/admin/* : requireAdmin（Cf-Access-Jwt-Assertion ヘッダーを検証） → ルート
 ```
 
@@ -317,9 +315,7 @@ sequenceDiagram
   participant D as D1
   B->>W: GET /api/me
   W-->>B: 401（Cookieなし）
-  B->>B: Turnstile（ほとんどの場合は画面に出ない）
-  B->>W: POST /api/session（X-Turnstile-Token ヘッダー）
-  W->>W: Turnstile を検証
+  B->>W: POST /api/session
   W->>W: 名前を生成（単語リスト × 0000〜9999）
   W->>D: INSERT users（UNIQUE違反なら最大5回作り直す）
   W->>D: INSERT sessions(sha256(token))
@@ -399,11 +395,11 @@ sequenceDiagram
 | ------------------ | --------------------------------------------------------------------------------------------------------------- |
 | XSS                | React の自動エスケープに任せる。`dangerouslySetInnerHTML` は使わない。CSP ヘッダーを付ける                      |
 | CSRF               | Cookie を `SameSite=Lax` にする。書き込み系APIでは `Origin` ヘッダーを確認する（Hono の `csrf()` ミドルウェア） |
-| スパム・Bot        | Turnstile（ユーザー作成時と投稿時）、IP＋ユーザー単位のレート制限（例：1分に5投稿、10コメント）                 |
+| スパム・Bot        | IP＋ユーザー単位のレート制限（例：1分に5投稿、10コメント）                 |
 | 大量のユーザー作成 | `/api/session` に IP 単位のレート制限をかける                                                                   |
 | 不正な画像         | サイズの上限、マジックバイトの確認、`Content-Type` を固定して配信、`X-Content-Type-Options: nosniff`            |
 | 管理画面への侵入   | Cloudflare Access に加え、Worker 側でも JWT を検証する（`aud` と署名鍵を確認）                                  |
-| BAN逃れ            | 完全には防げない（匿名サービスのため）。レート制限と Turnstile で手間を増やし、さらに痕跡（IP・端末 ID・ブラウザ指紋）を記録して、BAN した人の作り直しを見分ける（9.1） |
+| BAN逃れ            | 完全には防げない（匿名サービスのため）。レート制限で手間を増やし、さらに痕跡（IP・端末 ID・ブラウザ指紋）を記録して、BAN した人の作り直しを見分ける（9.1） |
 
 ### 9.1 BAN 逃れの見分け方（フェーズ7）
 
@@ -442,7 +438,7 @@ simpleNoteSNS/
 │     │  ├─ index.ts          # 公開用 Worker
 │     │  ├─ admin/            # 管理用 Worker（index.ts, access.ts, routes/）
 │     │  ├─ routes/{session,posts,comments,reactions,images}.ts
-│     │  ├─ middleware/{session,rate-limit,turnstile,trace}.ts
+│     │  ├─ middleware/{session,rate-limit,trace}.ts
 │     │  ├─ db/schema.ts      # Drizzle のスキーマ
 │     │  └─ lib/{names,id,trace,ban-signals,cleanup,...}.ts
 │     ├─ migrations/          # drizzle-kit で生成
@@ -467,7 +463,7 @@ simpleNoteSNS/
 | 4        | 画像（ブラウザでの圧縮、R2、配信）                                           |
 | 5        | リアクションとコメント                                                       |
 | 6        | 管理画面と Cloudflare Access                                                 |
-| 7        | Turnstile、レート制限、CSP、デプロイ                                         |
+| 7        | Turnstile(2026-12-04 に廃止)、レート制限、CSP、デプロイ                                         |
 
 ---
 

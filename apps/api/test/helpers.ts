@@ -30,16 +30,13 @@ export function randomIp(): string {
   return `10.${n[0]}.${n[1]}.${n[2]}`;
 }
 
-/** Turnstile を通った体のヘッダー(siteverify はテストではモック。fetch-mock.ts) */
-export const TURNSTILE = { "X-Turnstile-Token": "test-token" };
-
 /** 新しいユーザーを作り、その Cookie を返す。headers で IP や端末 ID を指定できる */
 export async function signUp(
   headers: Record<string, string> = {},
 ): Promise<{ cookie: string; user: { id: string; name: string } }> {
   const res = await request("/api/session", {
     method: "POST",
-    headers: { "cf-connecting-ip": randomIp(), ...TURNSTILE, ...headers },
+    headers: { "cf-connecting-ip": randomIp(), ...headers },
   });
   if (res.status !== 201) throw new Error(`signUp failed: HTTP ${res.status}`);
   const { user } = await res.json<{ user: { id: string; name: string } }>();
@@ -69,7 +66,7 @@ export function postForm(
   }
   return request("/api/posts", {
     method: "POST",
-    headers: { cookie, ...TURNSTILE, ...headers },
+    headers: { cookie, ...headers },
     body: form,
   });
 }

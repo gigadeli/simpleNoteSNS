@@ -58,7 +58,7 @@
   // ── Secret(フェーズ7) ──
   // 値はここに書かない。本番は `wrangler secret put 名前`、ローカルは .dev.vars に書く。
   // ここに名前を並べると、`wrangler types` が Env に型を足し、足りないときに警告してくれる
-  "secrets": { "required": ["TRACE_SECRET", "TURNSTILE_SECRET_KEY"] },
+  "secrets": { "required": ["TRACE_SECRET"] },
 
   // ── 定期実行(フェーズ7) ──
   // 毎日 18:00 UTC(日本時間 3:00)に scheduled() を呼ぶ。古い痕跡と期限切れの目印を消す

@@ -21,7 +21,6 @@ export default defineConfig(async () => {
             TEST_MIGRATIONS: migrations,
             // Secret はテスト用の値を入れる(.dev.vars がない CI でも動くように)
             TRACE_SECRET: "test-trace-secret",
-            TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
           },
         },
       }),

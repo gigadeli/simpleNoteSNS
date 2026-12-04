@@ -29,9 +29,6 @@ export function errorMessage(err: unknown, verb: string): string {
       return `このアカウントは${verb}できません`;
     case "rate_limited":
       return `短い時間に${verb}しすぎています。1分ほど待ってからお試しください`;
-    case "turnstile_required":
-    case "turnstile_failed":
-      return "ボット対策の確認に失敗しました。ページを再読み込みしてお試しください";
     default:
       return `${verb}に失敗しました。時間をおいて再度お試しください`;
   }

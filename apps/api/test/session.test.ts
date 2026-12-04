@@ -2,13 +2,13 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { isUniqueViolation } from "../src/lib/db-errors";
 import { generateUserName } from "../src/lib/names";
-import { cookieFrom, randomIp, request, TURNSTILE } from "./helpers";
+import { cookieFrom, randomIp, request } from "./helpers";
 
-/** ユーザーを作るリクエスト(Turnstile のトークンと、テストごとに違う IP を付ける) */
+/** ユーザーを作るリクエスト(テストごとに違う IP を付ける) */
 const createSession = (headers: Record<string, string> = {}) =>
   request("/api/session", {
     method: "POST",
-    headers: { "cf-connecting-ip": randomIp(), ...TURNSTILE, ...headers },
+    headers: { "cf-connecting-ip": randomIp(), ...headers },
   });
 
 describe("POST /api/session", () => {

@@ -44,20 +44,18 @@ for (const file of await htmlFiles(OUT)) {
   }
 }
 
-const TURNSTILE = "https://challenges.cloudflare.com";
-
 const csp = [
   "default-src 'self'",
-  // 自分のサイトの JS ファイル + Next.js のインラインスクリプト(ハッシュ) + Turnstile
-  `script-src 'self' ${[...hashes].sort().join(" ")} ${TURNSTILE}`,
+  // 自分のサイトの JS ファイル + Next.js のインラインスクリプト(ハッシュ)
+  `script-src 'self' ${[...hashes].sort().join(" ")}`,
   // React の style 属性(style={{ aspectRatio }} など)のために 'unsafe-inline' を許す。
   // CSS ではスクリプトを実行できないので、script-src ほど危険ではない
   "style-src 'self' 'unsafe-inline'",
   // blob: は投稿画面の画像プレビュー(URL.createObjectURL)
   "img-src 'self' blob: data:",
   "connect-src 'self'",
-  // Turnstile は iframe でチェックボックスを表示する
-  `frame-src ${TURNSTILE}`,
+  // iframe は使わない
+  "frame-src 'none'",
   "font-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

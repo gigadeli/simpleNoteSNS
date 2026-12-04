@@ -23,7 +23,7 @@ const TABLES = [
 ];
 
 beforeEach(async () => {
-  // 外部への fetch(Turnstile など)を差し替える。テストファイル側の afterEach で
+  // 外部への fetch(Access の公開鍵など)を差し替える。テストファイル側の afterEach で
   // vi.restoreAllMocks() されても、次のテストの前にここで入れ直される
   installFetchMock();
   await env.DB.batch(TABLES.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));

@@ -9,10 +9,6 @@
  *   body 直下のほかの要素に inert 属性を付ける(フォーカスもクリックも受け付けなくなる)
  * - 表示は createPortal で body の直下に出す。ページのどこに書いても画面全体を覆える
  *
- * Turnstile のチェックボックスは、送信の処理中に body の直下へ追加される(z-50)。
- * その枠(data-turnstile の付いた要素)には inert を付けず、板は z-40 にしているので、
- * チェックボックスが出たときはその上に出て押せる。
- *
  * container: モーダルの <dialog> の中で使うときに渡す。<dialog> は top layer という
  * ほかの要素より必ず上の層に出るので、body に置いた板はその下に隠れてしまう。
  * そこで板を <dialog> の中に置き、inert も <dialog> の中の要素にだけ付ける
@@ -42,7 +38,6 @@ export function LoadingOverlay({
     const root = container ?? document.body;
     for (const el of Array.from(root.children)) {
       if (!(el instanceof HTMLElement) || el === ref.current || el.inert) continue;
-      if (el.dataset.turnstile !== undefined) continue;
       el.inert = true;
       changed.push(el);
     }

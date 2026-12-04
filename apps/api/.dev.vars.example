@@ -8,5 +8,3 @@ ADMIN_DEV_EMAIL=dev@localhost
 
 # IP アドレスを HMAC でハッシュ化する秘密鍵(フェーズ7)。本番は `wrangler secret put TRACE_SECRET` で別の値を入れる
 TRACE_SECRET=local-dev-trace-secret
-# Turnstile のテスト用シークレットキー(必ず成功する)。本番はダッシュボードで作ったウィジェットのキー
-TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA

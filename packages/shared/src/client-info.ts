@@ -12,7 +12,6 @@ import { z } from "zod";
 
 export const DEVICE_ID_HEADER = "X-Device-Id";
 export const CLIENT_INFO_HEADER = "X-Client-Info";
-export const TURNSTILE_HEADER = "X-Turnstile-Token";
 
 /** crypto.randomUUID() の形 */
 export const deviceIdSchema = z.uuid();

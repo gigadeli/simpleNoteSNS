@@ -10,9 +10,8 @@
  * localStorage には「表示用の名前」だけをキャッシュする。
  * 次に開いたとき、API の応答を待たずにヘッダーに名前を出せる。認証には使わない。
  */
-import { type PublicUser, TURNSTILE_HEADER } from "@app/shared";
+import type { PublicUser } from "@app/shared";
 import { api } from "./api";
-import { getTurnstileToken } from "./turnstile";
 
 const CACHE_KEY = "simplenote:user";
 
@@ -39,11 +38,7 @@ export function ensureSession(): Promise<PublicUser> {
     const status: number = me.status;
     if (status !== 401) throw new Error(`GET /api/me failed: HTTP ${status}`);
 
-    // ユーザーを作るときだけ Turnstile を通す(ボットによる大量作成を防ぐ。フェーズ7)
-    const token = await getTurnstileToken("signup");
-    const created = await api.api.session.$post(undefined, {
-      headers: { [TURNSTILE_HEADER]: token },
-    });
+    const created = await api.api.session.$post();
     if (!created.ok) throw new Error(`POST /api/session failed: HTTP ${created.status}`);
     const { user } = await created.json();
     return user;

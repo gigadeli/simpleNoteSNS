@@ -6,7 +6,6 @@
  *
  * 新しく作るときだけ(フェーズ7):
  *   - IP 単位のレート制限(同じ IP から 1分に5人まで)
- *   - Turnstile でボットを弾く
  *   - 痕跡を記録し、BAN の目印と照合する(BAN された人の作り直しなら、作った直後に BAN する)
  */
 import type { SessionResponse } from "@app/shared";
@@ -23,7 +22,6 @@ import { SESSION_TTL_MS, writeSessionCookie } from "../lib/session-cookie";
 import { generateToken, hashToken } from "../lib/token";
 import { collectTrace } from "../lib/trace";
 import { clientIp, rateLimit } from "../middleware/rate-limit";
-import { requireTurnstile } from "../middleware/turnstile";
 import type { AppEnv, UserRow } from "../types";
 
 /** 名前が重複したときに作り直す回数の上限 */
@@ -37,7 +35,6 @@ function onlyAnonymous(mw: MiddlewareHandler<AppEnv>) {
 export const sessionRoute = new Hono<AppEnv>().post(
   "/",
   onlyAnonymous(rateLimit("RL_SIGNUP", (c) => `ip:${clientIp(c)}`)),
-  onlyAnonymous(requireTurnstile("signup")),
   async (c) => {
     const current = c.get("user");
     if (current) {

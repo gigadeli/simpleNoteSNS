@@ -24,7 +24,6 @@ import { validate } from "../lib/validator";
 import { rateLimit, userKey } from "../middleware/rate-limit";
 import { requireActiveUser, requireUser } from "../middleware/session";
 import { traceUser } from "../middleware/trace";
-import { requireTurnstile } from "../middleware/turnstile";
 import type { AppEnv } from "../types";
 
 export const postsRoute = new Hono<AppEnv>()
@@ -102,13 +101,12 @@ export const postsRoute = new Hono<AppEnv>()
 
   // ── 投稿する(multipart/form-data) ──
   // ミドルウェアの順番(フェーズ7):
-  //   ログイン確認 → レート制限 → Turnstile → 痕跡の記録と BAN の照合 → BAN の確認 → 入力チェック
+  //   ログイン確認 → レート制限 → 痕跡の記録と BAN の照合 → BAN の確認 → 入力チェック
   //   軽いものを先に置き、無駄な処理(外部 API の呼び出しや DB への書き込み)を減らす
   .post(
     "/",
     requireUser,
     rateLimit("RL_POST", userKey),
-    requireTurnstile("post"),
     traceUser,
     requireActiveUser,
     validate("form", createPostFormSchema),
