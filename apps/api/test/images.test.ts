@@ -9,8 +9,8 @@ describe("POST /api/posts(画像あり)", () => {
     const res = await postForm(cookie, {
       body: "画像つき",
       images: [
-        { bytes: fakeImage.webp(), dims: "1200x900" },
-        { bytes: fakeImage.jpeg(), type: "image/jpeg", dims: "800x1600" },
+        { bytes: fakeImage.webp(64, 1200, 900) },
+        { bytes: fakeImage.jpeg(64, 800, 1600), type: "image/jpeg" },
       ],
     });
     expect(res.status).toBe(201);
@@ -67,13 +67,40 @@ describe("POST /api/posts(画像あり)", () => {
     expect(await res.json()).toEqual({ error: "unsupported_image" });
   });
 
-  it("dims[] の数が合わなければ 400", async () => {
+  it("幅と高さはファイルの中身から読む(ブラウザが送った dims[] は使わない)", async () => {
     const { cookie } = await signUp();
     const form = new FormData();
     form.append("body", "x");
-    form.append("images[]", new File([fakeImage.webp()], "a"));
+    form.append("images[]", new File([fakeImage.webp(64, 640, 480)], "a"));
+    form.append("dims[]", "1x1");
     const res = await request("/api/posts", { method: "POST", headers: { cookie }, body: form });
+    expect(res.status).toBe(201);
+    expect((await res.json<Post>()).images[0]).toMatchObject({ width: 640, height: 480 });
+  });
+
+  it("長辺が 1600px を超える画像は 400(1MB 以内でも)", async () => {
+    const { cookie } = await signUp();
+    for (const bytes of [fakeImage.webp(64, 1601, 10), fakeImage.jpeg(64, 10, 30000)]) {
+      const res = await postForm(cookie, { body: "x", images: [{ bytes }] });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "image_too_large" });
+    }
+    // 1600px ちょうどは通る
+    const ok = await postForm(cookie, {
+      body: "x",
+      images: [{ bytes: fakeImage.webp(64, 1600, 1600) }],
+    });
+    expect(ok.status).toBe(201);
+  });
+
+  it("マジックバイトは正しくても、幅・高さが読めなければ 400", async () => {
+    const { cookie } = await signUp();
+    const broken = new Uint8Array(64);
+    broken.set(new TextEncoder().encode("RIFF"), 0);
+    broken.set(new TextEncoder().encode("WEBPXXXX"), 8);
+    const res = await postForm(cookie, { body: "x", images: [{ bytes: broken }] });
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "unsupported_image" });
   });
 });
 

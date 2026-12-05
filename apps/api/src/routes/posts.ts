@@ -6,6 +6,7 @@
  *   DELETE /api/posts/:id             自分の投稿を削除する(論理削除)
  */
 import {
+  IMAGE_MAX_EDGE,
   type Post,
   TIMELINE_PERIOD_MS,
   type TimelineResponse,
@@ -17,7 +18,7 @@ import { encodeTime } from "ulid";
 import type { Db } from "../db/client";
 import { postImages, posts, reactions, users } from "../db/schema";
 import { newId } from "../lib/id";
-import { type ImageType, imageKey, sniffImageType } from "../lib/image";
+import { type ImageInfo, imageKey, inspectImage } from "../lib/image";
 import { createPostFormSchema } from "../lib/post-form";
 import { deletePostImagesLater } from "../lib/posts";
 import { validate } from "../lib/validator";
@@ -112,32 +113,37 @@ export const postsRoute = new Hono<AppEnv>()
     validate("form", createPostFormSchema),
     async (c) => {
       // ここに来た時点で、本文は trim 済み・200文字以内、画像は2枚以内・1枚1MB以内が保証されている
-      const { body, "images[]": files, "dims[]": dims } = c.req.valid("form");
+      const { body, "images[]": files } = c.req.valid("form");
       const user = c.get("user");
 
-      // 1. ファイルの中身を確かめる(マジックバイト)
-      const types: ImageType[] = [];
+      // 1. ファイルの中身を確かめる: 種類はマジックバイトで、幅・高さはファイルのヘッダーから読む。
+      //    ブラウザは長辺 IMAGE_MAX_EDGE(1600px)以下に縮小してから送るので、それより大きいものは受け付けない
+      const infos: { bytes: ArrayBuffer; info: ImageInfo }[] = [];
       for (const file of files) {
-        const type = await sniffImageType(file);
-        if (!type) return c.json({ error: "unsupported_image" as const }, 400);
-        types.push(type);
+        const bytes = await file.arrayBuffer();
+        const info = inspectImage(new Uint8Array(bytes));
+        if (!info || info.width < 1 || info.height < 1) {
+          return c.json({ error: "unsupported_image" as const }, 400);
+        }
+        if (Math.max(info.width, info.height) > IMAGE_MAX_EDGE) {
+          return c.json({ error: "image_too_large" as const }, 400);
+        }
+        infos.push({ bytes, info });
       }
 
       const now = new Date();
       const postId = newId();
-      const images = files.map((file, i) => {
+      const images = infos.map(({ bytes, info }, i) => {
         const id = newId();
-        const type = types[i] as ImageType;
-        const dim = dims[i] ?? { width: 1, height: 1 };
         return {
-          file,
-          type,
+          bytes,
+          info,
           row: {
             id,
             postId,
-            r2Key: imageKey(postId, id, type.ext),
-            width: dim.width,
-            height: dim.height,
+            r2Key: imageKey(postId, id, info.ext),
+            width: info.width,
+            height: info.height,
             position: i,
           },
         };
@@ -145,9 +151,9 @@ export const postsRoute = new Hono<AppEnv>()
 
       // 2. 先に R2 へ画像を保存する
       await Promise.all(
-        images.map(async ({ file, type, row }) =>
-          c.env.IMAGES.put(row.r2Key, await file.arrayBuffer(), {
-            httpMetadata: { contentType: type.contentType },
+        images.map(({ bytes, info, row }) =>
+          c.env.IMAGES.put(row.r2Key, bytes, {
+            httpMetadata: { contentType: info.contentType },
           }),
         ),
       );

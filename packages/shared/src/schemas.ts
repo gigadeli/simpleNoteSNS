@@ -21,13 +21,12 @@ export const postBodySchema = z
     message: `${MAX_POST_LENGTH}文字以内で入力してください`,
   });
 
-/** フェーズ1の動作確認用: GET /api/health のレスポンス */
+/**
+ * GET /api/health のレスポンス(動作確認用)。
+ * 誰でも呼べるので、DB の件数などの内部の情報は返さない。DB につながったことだけを ok で表す
+ */
 export const healthResponseSchema = z.object({
   ok: z.literal(true),
-  db: z.object({
-    users: z.number(),
-    posts: z.number(),
-  }),
   now: z.number(),
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;

@@ -55,14 +55,13 @@ export function postJson(path: string, body: unknown, cookie?: string) {
 /** multipart/form-data で投稿する(ブラウザの FormData と同じ形) */
 export function postForm(
   cookie: string,
-  fields: { body?: string; images?: { bytes: Uint8Array; type?: string; dims?: string }[] },
+  fields: { body?: string; images?: { bytes: Uint8Array; type?: string }[] },
   headers: Record<string, string> = {},
 ) {
   const form = new FormData();
   if (fields.body !== undefined) form.append("body", fields.body);
   for (const img of fields.images ?? []) {
     form.append("images[]", new File([img.bytes], "image", { type: img.type ?? "image/webp" }));
-    form.append("dims[]", img.dims ?? "100x50");
   }
   return request("/api/posts", {
     method: "POST",
@@ -71,17 +70,30 @@ export function postForm(
   });
 }
 
-/** 先頭がマジックバイトになっている、テスト用の偽の画像データ */
+/**
+ * テスト用の偽の画像データ。先頭のマジックバイトと、幅・高さを書いたヘッダーだけが本物の形で、
+ * 画素のデータはない(サーバーはヘッダーしか読まないので、これで足りる)。
+ *   webp: 拡張形式(VP8X)のチャンク。24バイト目から「幅-1」「高さ-1」を 3バイトずつ
+ *   jpeg: APP0 の後ろに SOF0。高さ・幅を 2バイトずつ(ビッグエンディアン)
+ */
 export const fakeImage = {
-  webp: (size = 64) => {
+  webp: (size = 64, width = 100, height = 50) => {
     const b = new Uint8Array(size);
     b.set(new TextEncoder().encode("RIFF"), 0);
-    b.set(new TextEncoder().encode("WEBP"), 8);
+    b.set(new TextEncoder().encode("WEBPVP8X"), 8);
+    const w = width - 1;
+    const h = height - 1;
+    b.set(
+      [w & 0xff, (w >> 8) & 0xff, (w >> 16) & 0xff, h & 0xff, (h >> 8) & 0xff, (h >> 16) & 0xff],
+      24,
+    );
     return b;
   },
-  jpeg: (size = 64) => {
+  jpeg: (size = 64, width = 100, height = 50) => {
     const b = new Uint8Array(size);
-    b.set([0xff, 0xd8, 0xff, 0xe0], 0);
+    // FF D8(始まり) / FF E0 長さ 4(APP0。中身2バイト) / FF C0 長さ 11(SOF0)
+    b.set([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x00, 0x00], 0);
+    b.set([0xff, 0xc0, 0x00, 0x0b, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff], 8);
     return b;
   },
   png: () => new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]),

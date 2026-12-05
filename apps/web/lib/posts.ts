@@ -88,7 +88,6 @@ export function useCreatePost() {
           form: {
             body: input.body,
             "images[]": input.images.map((img) => img.file),
-            "dims[]": input.images.map((img) => `${img.width}x${img.height}`),
           },
         }),
       ),

@@ -27,6 +27,10 @@ export function errorMessage(err: unknown, verb: string): string {
   switch (errorCode(err)) {
     case "banned":
       return `このアカウントは${verb}できません`;
+    case "image_too_large":
+      return "画像が大きすぎます。もう一度選び直してください";
+    case "unsupported_image":
+      return "この画像は使えません。JPEG・PNG・WebP などを選んでください";
     case "rate_limited":
       return `短い時間に${verb}しすぎています。1分ほど待ってからお試しください`;
     default:
