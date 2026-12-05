@@ -10,7 +10,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { banSignals, posts, users, userTraces } from "../../db/schema";
 import { buildSignalInserts, deleteSignalsFrom, type SignalKind } from "../../lib/ban-signals";
-import { ipHmac } from "../../lib/trace";
+import { canonicalIp, ipHmac } from "../../lib/trace";
 import { validate } from "../../lib/validator";
 import { containsText, insertAdminLog } from "../lib";
 import type { AdminEnv } from "../types";
@@ -44,7 +44,8 @@ export const usersRoute = new Hono<AdminEnv>()
     if (ip) {
       const secret = c.env.TRACE_SECRET;
       if (!secret) return c.json({ error: "trace_not_configured" as const }, 503);
-      ipHash = await ipHmac(secret, ip);
+      // 痕跡の IP は書き方をそろえてからハッシュ化している。入力も同じ形にしないと一致しない
+      ipHash = await ipHmac(secret, canonicalIp(ip));
     }
 
     const rows = await db

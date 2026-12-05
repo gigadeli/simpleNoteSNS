@@ -19,6 +19,15 @@ describe("レート制限", () => {
     expect(res.headers.get("retry-after")).toBe("60");
   });
 
+  it("IPv6 は /64 単位で数える(末尾を変えても、同じ接続元として 6人目で 429)", async () => {
+    const prefix = `2001:db8:${Math.floor(Math.random() * 0xffff).toString(16)}:1`;
+    for (let i = 1; i <= 5; i++) await signUp({ "cf-connecting-ip": `${prefix}::${i}` });
+    const res = await session({ "cf-connecting-ip": `${prefix}::abcd` });
+    expect(res.status).toBe(429);
+    // 別の /64 からは作れる
+    expect((await session({ "cf-connecting-ip": `${prefix.slice(0, -1)}2::1` })).status).toBe(201);
+  });
+
   it("投稿は 1人 1分に5件まで。ほかの人には影響しない", async () => {
     const alice = await signUp();
     const bob = await signUp();

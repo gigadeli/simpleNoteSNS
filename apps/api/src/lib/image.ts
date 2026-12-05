@@ -51,6 +51,9 @@ function webpSize(b: Uint8Array): Size | null {
   if (b.length < 30) return null;
   const chunk = String.fromCharCode(...b.subarray(12, 16));
   if (chunk === "VP8X") {
+    // 20バイト目は機能の印。0x02 はアニメーション。ブラウザの縮小処理は静止画しか出さないので、
+    // 動く WebP は受け付けない(1フレームの大きさが範囲内でも、フレームを大量に並べられるため)
+    if (at(b, 20) & 0x02) return null;
     return {
       width: 1 + (at(b, 24) | (at(b, 25) << 8) | (at(b, 26) << 16)),
       height: 1 + (at(b, 27) | (at(b, 28) << 8) | (at(b, 29) << 16)),

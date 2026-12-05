@@ -68,6 +68,18 @@ describe("GET /api/posts/:id/comments", () => {
     ]);
     expect(page2.nextCursor).toBeNull();
   });
+
+  it("削除された投稿のコメントは 404", async () => {
+    const { author, post } = await newPost();
+    const reader = await signUp();
+    expect((await comment(post.id, "見えなくなる", reader.cookie)).status).toBe(201);
+    const del = await request(`/api/posts/${post.id}`, {
+      method: "DELETE",
+      headers: { cookie: author.cookie },
+    });
+    expect(del.status).toBe(204);
+    expect((await request(`/api/posts/${post.id}/comments`)).status).toBe(404);
+  });
 });
 
 describe("DELETE /api/comments/:id", () => {

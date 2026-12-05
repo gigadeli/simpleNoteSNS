@@ -50,6 +50,16 @@ describe("inspectImage", () => {
     expect(inspectImage(b)).toMatchObject({ width: 30, height: 20 });
   });
 
+  it("アニメーション WebP(VP8X の 0x02 の印)は null", () => {
+    const animated = fakeImage.webp(64, 100, 100);
+    animated[20] = 0x02;
+    expect(inspectImage(animated)).toBeNull();
+    // 透過(0x10)だけなら受け付ける
+    const alpha = fakeImage.webp(64, 100, 100);
+    alpha[20] = 0x10;
+    expect(inspectImage(alpha)).toMatchObject({ width: 100, height: 100 });
+  });
+
   it("壊れたデータや知らない形式は null", () => {
     expect(inspectImage(new Uint8Array(4))).toBeNull();
     expect(inspectImage(webp("XXXX", [0, []]))).toBeNull();

@@ -35,6 +35,8 @@ export const postCommentsRoute = new Hono<AppEnv>()
     const { id: postId } = c.req.valid("param");
     const { cursor } = c.req.valid("query");
     const db = c.get("db");
+    // 削除された投稿のコメントは見せない(管理者が消したスパムの下のコメントも含む)
+    if (!(await postExists(db, postId))) return c.json({ error: "not_found" as const }, 404);
 
     // コメントは会話なので「古い順」。カーソルは「この ID より新しいもの」
     const rows = await db

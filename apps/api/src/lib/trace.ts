@@ -95,6 +95,50 @@ function expandIPv6(ip: string): string[] | null {
 }
 
 /**
+ * IP アドレスの書き方をそろえる(RFC 5952 の形: 小文字、各ブロックの先頭の 0 を省く、
+ * いちばん長い「0 のブロックの並び(2つ以上)」を :: にする)。
+ *
+ * IPv6 は同じアドレスでも「2001:DB8::1」「2001:0db8:0:0:0:0:0:1」のように何通りも書ける。
+ * ハッシュ化してから比べるので、書き方がずれると同じアドレスでも一致しない。
+ * Cloudflare が渡す CF-Connecting-IP はこの形なので、管理画面で入力された IP もこの形にしてから比べる。
+ * IPv4 と、形が読めないものはそのまま返す。
+ */
+export function canonicalIp(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const blocks = expandIPv6(ip);
+  if (!blocks) return ip.toLowerCase();
+  const short = blocks.map((b) => b.replace(/^0+(?=.)/, ""));
+  // いちばん長い 0 の並び(同じ長さなら先のもの)を探す
+  let best = { start: -1, len: 0 };
+  for (let i = 0; i < 8; ) {
+    if (short[i] !== "0") {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < 8 && short[j] === "0") j++;
+    if (j - i > best.len) best = { start: i, len: j - i };
+    i = j;
+  }
+  if (best.len < 2) return short.join(":");
+  const head = short.slice(0, best.start).join(":");
+  const tail = short.slice(best.start + best.len).join(":");
+  return `${head}::${tail}`;
+}
+
+/**
+ * レート制限で「同じ接続元」とみなす単位。
+ *   IPv4: アドレスそのもの
+ *   IPv6: 先頭 64bit(/64)。1つの回線や VPS には /64 がまとめて割り当てられるのがふつうで、
+ *         アドレス単位で数えると、末尾を変えるだけでいくらでも別の接続元になれてしまう
+ */
+export function rateLimitIpKey(ip: string): string {
+  if (!ip.includes(":")) return ip;
+  const blocks = expandIPv6(ip);
+  return blocks ? `${blocks.slice(0, 4).join(":")}::/64` : ip.toLowerCase();
+}
+
+/**
  * IP アドレスの「ネットワーク部分」と、表示用に伏せた形を作る。
  *   IPv4: 203.0.113.45      → 範囲 203.0.113.0/24        表示 203.0.113.*
  *   IPv6: 2001:db8:1:2::abc → 範囲 2001:0db8:0001::/48   表示 2001:0db8:0001:*
@@ -156,7 +200,7 @@ export async function fingerprint(
 export async function collectTrace(c: Context, secret: string): Promise<Trace> {
   // Cloudflare は接続元の IP を CF-Connecting-IP ヘッダーに入れて Worker に渡す。
   // (X-Forwarded-For は利用者が自由に付けられるので信用しない)
-  const ip = c.req.header("cf-connecting-ip") ?? "0.0.0.0";
+  const ip = canonicalIp(c.req.header("cf-connecting-ip") ?? "0.0.0.0");
   const { net, masked } = ipNetwork(ip);
 
   // request.cf: Cloudflare が付ける接続元の情報(国・ネットワーク事業者など)

@@ -11,7 +11,7 @@ import { CLIENT_INFO_HEADER, type ClientInfo, DEVICE_ID_HEADER } from "@app/shar
 import { describe, expect, it } from "vitest";
 import adminApp from "../src/admin/index";
 import { scheduled, TRACE_RETENTION_MS } from "../src/lib/cleanup";
-import { ipNetwork } from "../src/lib/trace";
+import { canonicalIp, ipNetwork, rateLimitIpKey } from "../src/lib/trace";
 import { postForm, randomIp, request, signUp } from "./helpers";
 
 async function admin(path: string, init: RequestInit = {}) {
@@ -79,6 +79,27 @@ describe("ipNetwork", () => {
     });
     // 省略の仕方が違っても、同じネットワークになる
     expect(ipNetwork("2001:0db8:0001:ffff:0:0:0:1").net).toBe(ipNetwork("2001:db8:1::9").net);
+  });
+});
+
+describe("canonicalIp / rateLimitIpKey", () => {
+  it("IPv6 の書き方を1つにそろえる(RFC 5952)。IPv4 はそのまま", () => {
+    for (const ip of ["2001:DB8::1", "2001:0db8:0:0:0:0:0:1", "2001:db8:0::0:1"]) {
+      expect(canonicalIp(ip)).toBe("2001:db8::1");
+    }
+    // 0 の並びが2か所あれば長いほうを、同じ長さなら先のほうを :: にする
+    expect(canonicalIp("2001:0:0:1:0:0:0:1")).toBe("2001:0:0:1::1");
+    expect(canonicalIp("2001:db8:0:0:1:0:0:1")).toBe("2001:db8::1:0:0:1");
+    // 0 が1つだけなら省かない
+    expect(canonicalIp("2001:db8:0:1:1:1:1:1")).toBe("2001:db8:0:1:1:1:1:1");
+    expect(canonicalIp("::")).toBe("::");
+    expect(canonicalIp("203.0.113.5")).toBe("203.0.113.5");
+  });
+
+  it("レート制限のキーは、IPv6 なら /64 にまとめる", () => {
+    expect(rateLimitIpKey("2001:db8:1:2::aaaa")).toBe(rateLimitIpKey("2001:db8:1:2:ffff::1"));
+    expect(rateLimitIpKey("2001:db8:1:2::1")).not.toBe(rateLimitIpKey("2001:db8:1:3::1"));
+    expect(rateLimitIpKey("203.0.113.5")).toBe("203.0.113.5");
   });
 });
 
@@ -260,6 +281,13 @@ describe("管理 API(痕跡)", () => {
       items: { id: string }[];
     }>();
     expect(found.items.map((u) => u.id)).toEqual([a.user.id]);
+
+    // IPv6 は、管理者が別の書き方で入力しても見つかる
+    const v6 = await signUp(browser({ ip: "2001:db8:5::7" }));
+    const byV6 = await (
+      await admin(`/api/admin/users?ip=${encodeURIComponent("2001:0DB8:0005:0:0:0:0:0007")}`)
+    ).json<{ items: { id: string }[] }>();
+    expect(byV6.items.map((u) => u.id)).toEqual([v6.user.id]);
 
     await env.DB.prepare("UPDATE users SET flag_reason = 'suspect:fp:x' WHERE id = ?")
       .bind(a.user.id)
